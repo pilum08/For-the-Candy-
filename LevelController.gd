@@ -69,6 +69,8 @@ func _ready() -> void:
 	var game := get_node_or_null(^"/root/Game")
 	if game != null:
 		game.call_deferred(&"show_intro_if_needed")
+	# Копьё с прошлых уровней — в руки (тоже отложенно: сцена ещё собирается).
+	_grant_kept_spear.call_deferred()
 
 
 ## Победа: печатает «Победа!» ровно один раз. После поражения победа не объявляется.
@@ -127,6 +129,24 @@ func _level_data() -> LevelData:
 	if game == null:
 		return null
 	return game.call(&"current") as LevelData
+
+## Копьё, добытое на прошлых уровнях, Дон приносит с собой: оно сразу у него в руках.
+## Копьё не добыто — ничего не делаем (обычный старт уровня).
+func _grant_kept_spear() -> void:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null or not bool(game.get(&"has_spear")):
+		return
+	var player := get_tree().get_first_node_in_group(&"player")
+	var scene := get_tree().current_scene
+	if player == null or scene == null:
+		return
+	var spear := preload("res://Spear.tscn").instantiate()
+	scene.add_child(spear)
+	if spear is Node2D:
+		(spear as Node2D).global_position = (player as Node2D).global_position
+	var taken: bool = bool(player.call(&"take_item", spear))
+	print("[SPEAR] копьё с прошлых уровней: %s" % ("в руках" if taken else "не взялось"))
+
 
 ## Числа уровня из levels/level_N.tres: запас трупов и шанс распада.
 func _apply_level() -> void:

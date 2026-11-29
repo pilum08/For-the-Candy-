@@ -44,7 +44,7 @@ const PING_INTERVAL := 5.0
 ## Гравитация трупа в полёте: RigidBody2D берёт гравитацию проекта (Godot по умолчанию 980).
 const CORPSE_GRAVITY := 980.0
 
-enum Mode { IDLE, FIGHT, FETCH_CORPSE, DUMP_CORPSE, FETCH_CANNON, SHOOT_TOWER, ROAM }
+enum Mode { IDLE, FIGHT, FETCH_CORPSE, DUMP_CORPSE, FETCH_CANNON, FETCH_SPEAR, SHOOT_TOWER, ROAM }
 
 var _mode: Mode = Mode.IDLE
 var _think_timer: float = 0.0
@@ -67,6 +67,9 @@ var _win_done: bool = false
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
 var _player: Node2D = null
+## Текущая сцена: сменилась — отпускаем все клавиши. Ввод переживает перезагрузку уровня,
+## и зажатый из прошлого уровня "shoot" съедал первое нажатие (just_pressed не срабатывал).
+var _scene_ref: Node = null
 
 
 func _ready() -> void:
@@ -90,6 +93,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var scene := get_tree().current_scene
+	if scene != _scene_ref:
+		_scene_ref = scene
+		_release_all()   # новый уровень: не тащим зажатые клавиши с прошлого
 	_tick_taps(delta)
 	_tick_shots(delta)
 	_tick_restart()
@@ -181,13 +188,19 @@ func _tick_restart() -> void:
 	Input.parse_input_event(release)
 
 
-## Тест перехода между уровнями (--win-at=N): объявляем победу, Game должен перевести дальше.
+## Тест перехода между уровнями (--win-at=N): ломаем башню — она отдаёт копьё и запускает
+## победу, Game должен перевести на следующий уровень. Так проверяется вся цепочка.
 func _tick_win_test() -> void:
 	if _win_at < 0.0 or _win_done:
 		return
 	if Telemetry._elapsed() < _win_at:
 		return
 	_win_done = true
+	var tower := get_tree().get_first_node_in_group(&"tower")
+	if tower != null and tower.has_method(&"apply_damage"):
+		print("[TEST] ломаю башню")
+		tower.call(&"apply_damage", 99999.0)
+		return
 	var controller := get_tree().get_first_node_in_group(&"level_controller")
 	if controller != null:
 		print("[TEST] принудительная победа")
@@ -269,6 +282,9 @@ func _think() -> void:
 		return
 
 	var carried: Node = _player.call(&"carried_item")
+	if carried != null and _is_script(carried, "Spear.gd"):
+		_throw_spear()
+		return
 	if carried != null and _is_cannon(carried):
 		_shoot_tower(carried)
 		return
@@ -290,6 +306,12 @@ func _think() -> void:
 	# 2) Есть труп под ногами — тащим в яму (если не прижали враги вплотную).
 	if corpse != null and (enemy == null or _dist_to(enemy) > FIGHT_RANGE * 0.55):
 		_fetch(corpse, Mode.FETCH_CORPSE)
+		return
+
+	# 2.5) Лежит своё копьё — подберём: это оружие, а не мусор.
+	var spear := _find_spear()
+	if spear != null and (enemy == null or _dist_to(enemy) > FIGHT_RANGE * 0.6):
+		_fetch(spear, Mode.FETCH_SPEAR)
 		return
 
 	# 3) Есть враг — дерёмся.
@@ -331,6 +353,23 @@ func _fight(enemy: Node2D) -> void:
 	var dir := _ballistic_dir(from, to, 900.0, 1400.0)
 	_aim_at(from + dir * 800.0)
 	_hold(&"shoot")
+
+
+## Копьё в руках: бросаем в ближайшего моба (это оружие, а не груз). Нет цели — идём вправо.
+func _throw_spear() -> void:
+	_set_mode(Mode.FIGHT)
+	var enemy := _nearest_enemy()
+	if enemy == null:
+		_move_to_x(_player.global_position.x + 240.0)
+		return
+	print("[BOT] кидаю копьё в %s" % String(enemy.name))
+	_aim_at(enemy.global_position + Vector2(0, -90))
+	_tap(&"shoot")
+
+
+func _is_script(node: Node, script_file: String) -> bool:
+	var script := node.get_script() as Script
+	return script != null and String(script.resource_path).ends_with(script_file)
 
 
 func _fetch(item: Node, mode: Mode) -> void:
@@ -437,6 +476,19 @@ func _nearest_free_corpse(pit: Node) -> Node2D:
 			best_d = d
 			best = c
 	return best
+
+
+## Копьё, лежащее на земле (не в руках и не в полёте).
+func _find_spear() -> Node2D:
+	for item in get_tree().get_nodes_in_group(&"carryables"):
+		if not is_instance_valid(item):
+			continue
+		if not _is_script(item, "Spear.gd"):
+			continue
+		if item.get(&"_carrier") != null:
+			continue
+		return item
+	return null
 
 
 func _find_cannon() -> Node2D:
@@ -575,6 +627,7 @@ func _mode_name(mode: Mode) -> String:
 		Mode.FETCH_CORPSE: return "несу труп"
 		Mode.DUMP_CORPSE: return "бросаю труп в яму"
 		Mode.FETCH_CANNON: return "иду за пушкой"
+		Mode.FETCH_SPEAR: return "подбираю копьё"
 		Mode.SHOOT_TOWER: return "стреляю по башне"
 		Mode.ROAM: return "иду вправо за волнами"
 	return "?"
@@ -584,6 +637,8 @@ func _on_run_finished(_result: String, _stats: Dictionary) -> void:
 	_release_all()
 	if not enabled:
 		return
+	if _win_at >= 0.0:
+		return   # тестовый режим (--win-at): даём перейти на следующий уровень, а не выходим
 	# Даём метрикам дописаться в файл и выходим — так заканчивается прогон в консоли/CI.
 	await get_tree().create_timer(1.5).timeout
 	get_tree().quit()

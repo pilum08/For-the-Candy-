@@ -587,6 +587,22 @@ func _interact() -> void:
 		_interact_timer = interact_cooldown
 
 
+## Взять предмет в руки БЕЗ нажатия E: награда за уровень, выдача на старте уровня.
+## Тот же путь, что у _interact (watch/save_z/raise_arm_z), только без проверки зоны подбора
+## и без паузы: предмет дают, а не находят. false — руки заняты или предмет не carryable.
+func take_item(item: Node) -> bool:
+	if item == null or not is_instance_valid(item):
+		return false
+	if _carried != null or not _is_carryable(item):
+		return false
+	_carried = item
+	_watch_item(item)
+	item.call(&"pickup", self)
+	save_z()
+	raise_arm_z()
+	return true
+
+
 ## Ближайший предмет из группы "carryables", попавший в PickupZone (её форму см. _apply_art_scale).
 ## Сейчас это трупы (Corpse.tscn) и пушка (Cannon.tscn) — что предмет умеет, решает он сам.
 func _nearest_carryable() -> Node:

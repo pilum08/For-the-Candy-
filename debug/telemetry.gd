@@ -209,6 +209,27 @@ func _finish(kind: String) -> void:
 	run_finished.emit(kind, stats)
 
 
+## Новый уровень начинается: обнуляем итог и счётчики попыток. Без этого после победы
+## result остаётся "win", и бот (он смотрит на result) замирает на следующем уровне.
+func begin_level(level_id: int, title: String) -> void:
+	result = ""
+	stats["result"] = ""
+	stats["deaths"] = 0
+	stats["reloads"] = 0
+	stats["corpses_spawned"] = 0
+	stats["corpses_buried"] = 0
+	stats["cannon_shots"] = 0
+	stats["attempts"] = 0
+	stats["time_s"] = 0.0
+	(stats["stuck_events"] as Array).clear()
+	stats["level_id"] = level_id
+	stats["level_title"] = title
+	_attempt_started_ms = Time.get_ticks_msec()
+	_still_since_ms = 0
+	_stuck_logged_ms = 0
+	_log("уровень %d «%s» — поехали" % [level_id, title])
+
+
 ## Забег сдан (бот не смог): фиксируем как есть — это тоже метрика.
 func give_up(reason: String = "bot_gave_up") -> void:
 	if result != "":

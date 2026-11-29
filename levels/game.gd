@@ -34,6 +34,10 @@ var _advancing: bool = false
 ## Карточка уровня сейчас на экране: подсказки в это время молчат (см. ui/hint_director.gd).
 var intro_active: bool = false
 
+## Копьё уже добыто (башня на любом уровне разлетелась): на старте следующего уровня
+## LevelController кладёт его Дону в руки. Живёт до конца сессии, как и остальной прогресс.
+var has_spear: bool = false
+
 
 func _ready() -> void:
 	# Отладка: --level=N запускает сразу нужный уровень (нужно, чтобы проверять 3-5 уровни,
@@ -133,6 +137,4 @@ func _sync_telemetry() -> void:
 	var telemetry := get_node_or_null(^"/root/Telemetry")
 	if telemetry == null:
 		return
-	var stats: Dictionary = telemetry.get(&"stats")
-	stats["level_id"] = index + 1
-	stats["level_title"] = current().title
+	telemetry.call(&"begin_level", index + 1, current().title)

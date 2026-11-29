@@ -335,6 +335,21 @@ func _spawn_spear() -> void:
 	var body := spear as RigidBody2D
 	if body != null:
 		body.apply_central_impulse(SPEAR_IMPULSE)
+	_give_spear_to_player(spear)
+
+
+## Дон подхватывает копьё сразу (награда за башню) и уносит его на следующий уровень.
+## Руки заняты (труп, пушка) — копьё просто останется лежать рядом, но флаг уже стоит:
+## награда не теряется, на следующем уровне копьё всё равно будет у героя.
+func _give_spear_to_player(spear: Node) -> void:
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.set(&"has_spear", true)
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player == null or not player.has_method(&"take_item"):
+		return
+	var taken: bool = bool(player.call(&"take_item", spear))
+	print("[SPEAR] башня отдала копьё: %s" % ("в руки" if taken else "мимо рук — лежит"))
 
 
 ## Куда класть то, что переживёт башню (взрыв и копьё): в мир — текущую сцену; её нет (башня открыта

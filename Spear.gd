@@ -1,28 +1,26 @@
 extends RigidBody2D
-## КОПЬЁ (Spear) — находка после разрушения башни: когда башня разлетается (Tower.destroy →
-## TowerExplosion), за ней встаёт копьё — «герой добыл оружие» (Tower._spawn_spear ставит его в
-## (x + 100, 0) и даёт толчок вверх). Арт: Sprites/spear.png (103×630, нарисован 1:1 с героем).
+## КОПЬЁ (Spear) — награда за разрушенную башню и метательное оружие (правка после этапа 3).
 ##
-## ЧТО УМЕЕТ (интерфейс группы "carryables" — так с предметами в руках работает Player): pickup /
-## put_down / use_action и свойства carry_offset, carried_scale_mult, carry_speed_mult. Сделано
-## ЗАГОТОВКОЙ «на будущее»: пока копьё лежит на слое 7 «обломки», PickupZone героя (маска 144 =
-## слои 5 и 8) его НЕ видит, поэтому в игре подобрать его нельзя — копьё просто лежит за упавшей
-## башней. Подбирать и использовать (удар/бросок) — отдельная задача; когда до неё дойдёт, копью
-## хватит переехать на слой 8 «предметы» (128), а здесь дописать use_action.
+## ЧТО ПРОИСХОДИТ В ИГРЕ:
+##   1. Башня разлетается (Tower.destroy → TowerExplosion), за ней встаёт копьё
+##      (Tower._spawn_spear), и Дон его ПОДХВАТЫВАЕТ — копьё оказывается у него в руках.
+##   2. Дальше копьё остаётся с Доном и переходит на следующий уровень (Game.has_spear):
+##      на старте уровня LevelController снова кладёт его в руки.
+##   3. В руках ЛКМ = БРОСОК: копьё летит остриём вперёд, валит первого моба на пути
+##      (урон throw_damage — с запасом больше любого HP) и падает на землю.
+##   4. Упавшее копьё снова можно взять (E): оно лежит на слое 8 «предметы», герой его видит.
+##
+## ПОЧЕМУ ЭТО ОРУЖИЕ, А НЕ «ЕЩЁ ОДИН ТРУП»: пока копьё летит, руки у Дона СВОБОДНЫ — можно
+## кидать камни. Это единственный предмет, который бьёт далеко и не занимает руки насовсем.
 ##
 ## РАЗМЕР: корень RigidBody2D всегда scale = ONE (иначе поедет физика), масштаб живёт на дочернем
 ## узле Visual — как у пушки и трупа. Мировой размер берётся из ЕДИНОГО МАСШТАБА АРТА (ArtScale,
-## docs/SETUP.md раздел 16): native_mult 1.0 (файл не уменьшали) × size_mult 1.0 → 103 × 0.21 ≈ 22
-## px в ширину и 630 × 0.21 ≈ 132 px в высоту (примерно рост героя). Низ картинки — в начале
-## координат узла (спрайт: centered = true и offset = (0, ‑высота/2)), поэтому position.y = 0 в мире —
-## уровень пола, как у башни и пушки.
+## docs/SETUP.md раздел 16): native_mult 1.0 × size_mult 1.0 → 103 × 0.21 ≈ 22 px в ширину и
+## 630 × 0.21 ≈ 132 px в высоту (примерно рост героя). Низ картинки — в начале координат узла.
 ##
-## ГЕОМЕТРИЯ: узел Visual носит масштаб, поэтому спрайт И коллизия (прямоугольник 103×630 при
-## (0, ‑315)) стоят в ПИКСЕЛЯХ КАРТИНКИ и уменьшаются одним и тем же множителем. Форма пересобирается
-## в _apply_size() из NATIVE_SIZE — числа в сцене только образец для редактора.
-##
-## СЛОИ: слой 7 «обломки» (бит 64), маска 4 — только земля (как у Debris). Герой, враги и снаряды
-## копьё не замечают (в их масках слоя 7 нет). Пока копьё в руках, слои гасятся в 0/0 — как у пушки.
+## СЛОИ: слой 8 «предметы» (бит 128), маска 4 — только земля. Пока копьё в руках или летит,
+## слои гасятся в 0/0: его не видит ни зона подбора, ни враги (попадание ловит отдельная Area2D,
+## см. _build_hit_area).
 ##
 ## class_name намеренно НЕ ставим (как у CannonFire/TowerExplosion): тип берётся через preload.
 
@@ -31,10 +29,12 @@ const CARRY_POINT := ^"Visual/Body/CarryPoint"
 ## ИСХОДНЫЙ рисунок копья (Sprites/spear.png) в пикселях 1:1, как нарисовано: от него считаются
 ## спрайт, коллизия и масштаб. Файл в проекте ровно такого размера, поэтому native_mult = 1.0.
 const NATIVE_SIZE := Vector2(103.0, 630.0)
-## Слой копья в мире: слой 7 «обломки» — лежит за башней и герою не мешает (см. шапку).
-const LAYER := 64
+## Слой копья в мире: слой 8 «предметы» — теперь его видит зона подбора героя (маска 144).
+const LAYER := 128
 ## Маска копья в мире: слой 3 «земля» — стоит на полу и больше ни с чем не сталкивается.
 const MASK := 4
+## Слой врагов: по нему летящее копьё ищет, кого убить.
+const ENEMY_LAYER := 2
 
 @export_group("Размер")
 ## Во сколько раз ИСХОДНЫЙ рисунок копья больше файла в проекте (исходная ширина / ширина файла).
@@ -44,28 +44,55 @@ const MASK := 4
 ## Подкрутка размера копья: 1.0 — как нарисовано (≈22×132 px в мире), больше — крупнее.
 @export_range(0.1, 4.0, 0.01) var size_mult: float = 1.0
 
-@export_group("Переноска (заготовка)")
+@export_group("Переноска")
 ## Сдвиг копья в руках носильщика, МИРОВЫЕ пиксели: Player делит его на масштаб героя
-## (Player._apply_art_scale), поэтому 0 — копьё встаёт ровно в гнездо. Крутить, когда начнут носить.
+## (Player._apply_art_scale), поэтому 0 — копьё встаёт ровно в гнездо.
 @export var carry_offset: Vector2 = Vector2.ZERO
 ## Размер копья в руках относительно обычного.
 @export_range(0.05, 2.0, 0.01) var carried_scale_mult: float = 1.0
 ## Множитель скорости ходьбы носильщика, пока копьё в руках (тяжёлое — идёшь медленнее).
 @export_range(0.05, 1.0, 0.05) var carry_speed_mult: float = 0.7
 
+@export_group("Бросок")
+## Скорость полёта при броске, px/с.
+@export var throw_speed: float = 1500.0
+## Урон первому мобу на пути. У мобов HP 2 — 999 гарантированно валит любого.
+@export var throw_damage: float = 999.0
+## Сколько секунд копьё летит, прежде чем упасть (страховка, если ни в кого не попало).
+@export var fly_timeout: float = 1.2
+
 @onready var visual: Node2D = $Visual
 @onready var sprite: Sprite2D = $Visual/Sprite
 @onready var collider: CollisionShape2D = $Visual/Collider
 
-## Носильщик, если копьё в руках (null — копьё лежит в мире).
+## Носильщик, если копьё в руках (null — копьё в мире).
 var _carrier: Node = null
 ## Куда вернуть копьё из рук: прежний родитель и его индекс в списке детей (порядок отрисовки).
 var _home_parent: Node = null
 var _home_index: int = -1
+## Копьё летит: ловим попадание и не даём себя подобрать на лету.
+var _flying: bool = false
+## Сколько уже летим.
+var _fly_timer: float = 0.0
+## Зона попадания по мобам (создаётся кодом, см. _build_hit_area).
+var _hit_area: Area2D
 
 
 func _ready() -> void:
 	_apply_size()
+	_build_hit_area()
+	set_physics_process(false)
+	_apply_balance()
+
+
+## Числа броска из balance/game_balance.tres (этап 1: все крутилки в одном файле).
+func _apply_balance() -> void:
+	var b := Balance.cfg
+	if b == null:
+		return
+	throw_speed = b.spear_throw_speed
+	throw_damage = b.spear_damage
+	fly_timeout = b.spear_fly_timeout
 
 
 # ============================================================================
@@ -73,7 +100,7 @@ func _ready() -> void:
 # ============================================================================
 ## Размер из единого масштаба арта: Visual получает масштаб k = ArtScale.hero_scale() × native_mult
 ## × size_mult, а картинка и коллизия нарисованы в пикселях картинки — значит масштабируются одной
-## и той же величиной. Пиксельных размеров у копья больше нет: размер двигают два множителя.
+## и той же величиной.
 ## nest_scale — масштаб гнезда носильщика (в руках): на него делим, чтобы мировой размер копья
 ## остался тем же, а не унаследовал уменьшенный Visual героя (как в Cannon.pickup / Corpse.pickup).
 ## carried_mult — размер в руках (carried_scale_mult; в мире всегда 1).
@@ -98,14 +125,47 @@ func _apply_size(nest_scale: Vector2 = Vector2.ONE, carried_mult: float = 1.0) -
 
 
 # ============================================================================
-# ПЕРЕНОСКА (интерфейс группы "carryables") — заготовка, в игре пока не используется
+# ЗОНА ПОПАДАНИЯ (летящее копьё валит моба)
+# ============================================================================
+## Отдельная Area2D внутри Visual: сам RigidBody2D на врагов не реагирует (маска — только
+## земля), поэтому «кого задел» считаем зоной. Форма — вытянутый прямоугольник по древку,
+## в пикселях картинки, поэтому масштабируется вместе с копьём.
+func _build_hit_area() -> void:
+	_hit_area = Area2D.new()
+	_hit_area.name = "HitArea"
+	_hit_area.collision_layer = 0
+	_hit_area.collision_mask = ENEMY_LAYER
+	_hit_area.monitoring = false
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(NATIVE_SIZE.x * 1.8, NATIVE_SIZE.y * 0.92)
+	shape.shape = rect
+	shape.position = Vector2(0.0, -NATIVE_SIZE.y * 0.5)
+	_hit_area.add_child(shape)
+	visual.add_child(_hit_area)
+	_hit_area.body_entered.connect(_on_hit_body)
+
+
+func _on_hit_body(body: Node) -> void:
+	if not _flying:
+		return
+	if body.has_method(&"take_hit"):
+		var direction := linear_velocity.normalized()
+		if direction == Vector2.ZERO:
+			direction = Vector2.RIGHT
+		body.call(&"take_hit", throw_damage, direction)
+		print("[SPEAR] попадание в %s" % String(body.name))
+	_stop_flight()
+
+
+# ============================================================================
+# ПЕРЕНОСКА (интерфейс группы "carryables")
 # ============================================================================
 ## Взяли в руки (E): копьё замирает и переезжает в гнездо носильщика, слои физики гаснут — его
 ## больше никто не замечает (как труп и пушка в руках). Поворот, зеркало и позицию в руках даёт
 ## носильщик: гнездо лежит внутри его Visual, поэтому копьё разворачивается по взгляду само.
-## ЗАГОТОВКА: пока копьё на слое 7, PickupZone героя его не видит и в игре это не вызывается.
 func pickup(carrier: Node) -> void:
-	if _carrier != null or carrier == null:
+	if _carrier != null or carrier == null or _flying:
 		return
 	_carrier = carrier
 	_home_parent = get_parent()
@@ -127,12 +187,51 @@ func pickup(carrier: Node) -> void:
 	_apply_size(_node_scale(nest), carried_scale_mult)
 
 
-## Положили на землю (E): возврат слоя «обломки» и физики, постановка на мировую точку (точку по
-## земле ищет Player лучом вниз). Толчок при укладке копьё не использует — параметр есть для
+## Положили на землю (E): возврат слоя и физики, постановка на мировую точку (точку по земле
+## ищет Player лучом вниз). Толчок при укладке копьё не использует — параметр есть для
 ## совместимости с интерфейсом carryables (как Corpse.put_down).
 func put_down(at: Vector2, _impulse: Vector2 = Vector2.ZERO) -> void:
 	if _carrier == null:
 		return
+	_leave_hands()
+	freeze = false
+	collision_layer = LAYER
+	collision_mask = MASK
+	rotation = 0.0
+	linear_velocity = Vector2.ZERO
+	angular_velocity = 0.0
+	global_position = at
+	_apply_size()
+
+
+## ЛКМ с копьём в руках: БРОСОК по направлению к точке прицела. Копьё уходит из рук, летит
+## остриём вперёд и валит первого моба (см. _on_hit_body), потом падает и снова доступно.
+func use_action(aim_point: Vector2) -> void:
+	if _carrier == null:
+		return
+	var to_aim := aim_point - global_position
+	var direction := to_aim.normalized()
+	if to_aim.length() < 1.0:
+		direction = Vector2.RIGHT
+	_leave_hands()
+	_apply_size()
+	freeze = false
+	collision_layer = 0          # пока летит — невидимо для зоны подбора и врагов
+	collision_mask = MASK
+	rotation = direction.angle() + PI * 0.5   # древко вдоль полёта (арт нарисован стоя)
+	# Гравитацию на полёте гасим: копьё — прямое оружие, целиться надо туда, куда хочешь попасть.
+	# Иначе на 400 px оно проседает на сотню пикселей и «дальнобойность» превращается в лотерею.
+	gravity_scale = 0.0
+	linear_velocity = direction * throw_speed
+	angular_velocity = 0.0
+	_flying = true
+	_fly_timer = 0.0
+	_hit_area.monitoring = true
+	set_physics_process(true)
+
+
+## Вернуть копьё из гнезда в мир, сохранив место в списке детей (порядок отрисовки).
+func _leave_hands() -> void:
 	_carrier = null
 	if _home_parent != null and is_instance_valid(_home_parent):
 		reparent(_home_parent)
@@ -141,22 +240,70 @@ func put_down(at: Vector2, _impulse: Vector2 = Vector2.ZERO) -> void:
 		if _home_index >= 0:
 			_home_parent.move_child(self, clampi(_home_index, 0, _home_parent.get_child_count() - 1))
 	_home_parent = null
-	freeze = false
+	scale = Vector2.ONE
+
+
+# ============================================================================
+# ПОЛЁТ
+# ============================================================================
+func _physics_process(delta: float) -> void:
+	if not _flying:
+		return
+	_fly_timer += delta
+	# Летим остриём вперёд, не кувыркаясь: поворот подгоняем под скорость каждый кадр.
+	if linear_velocity.length() > 10.0:
+		rotation = linear_velocity.angle() + PI * 0.5
+		angular_velocity = 0.0
+	_check_hit_along_flight()
+	if _flying and _fly_timer >= fly_timeout:
+		_stop_flight()
+
+
+## РУЧНОЙ ТЕСТ ПОПАДАНИЯ. Area2D у быстрого тела в физике срабатывает не всегда (и включать
+## monitoring из физического кадра нельзя без set_deferred), поэтому попадание считаем сами:
+## есть ли моб рядом с отрезком «хвост → острие» копья. Радиус с запасом — копьё толстое.
+const HIT_REACH := 85.0
+## Длина копья в мировых пикселях (630 × 0.21 ≈ 132) — от хвоста до острия.
+const SPEAR_WORLD_LENGTH := 132.0
+
+
+func _check_hit_along_flight() -> void:
+	if not _flying:
+		return
+	var dir := linear_velocity.normalized()
+	if dir == Vector2.ZERO:
+		return
+	var tail := global_position
+	var tip := global_position + dir * SPEAR_WORLD_LENGTH
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		if not is_instance_valid(enemy):
+			continue
+		var point: Vector2 = (enemy as Node2D).global_position + Vector2(0.0, -60.0)
+		var closest := Geometry2D.get_closest_point_to_segment(point, tail, tip)
+		if closest.distance_to(point) > HIT_REACH:
+			continue
+		if enemy.has_method(&"take_hit"):
+			enemy.call(&"take_hit", throw_damage, dir)
+			print("[SPEAR] попадание в %s" % String(enemy.name))
+		_stop_flight()
+		return
+
+
+## Копьё закончило полёт: гаснет зона попадания, возвращается слой предмета, скорость гасится —
+## дальше обычная физика, копьё падает и лежит, пока его не подберут.
+func _stop_flight() -> void:
+	if not _flying:
+		return
+	_flying = false
+	set_physics_process(false)
+	_fly_timer = 0.0
+	if _hit_area != null:
+		_hit_area.monitoring = false
 	collision_layer = LAYER
 	collision_mask = MASK
-	scale = Vector2.ONE
-	rotation = 0.0
-	linear_velocity = Vector2.ZERO
+	gravity_scale = 1.0   # полёт кончился — копьё снова обычный предмет и падает
+	linear_velocity *= 0.15
 	angular_velocity = 0.0
-	global_position = at
-	_apply_size()
-
-
-## ЛКМ с копьём в руках: пока ничего. TODO: удар или бросок, когда копьё станет оружием — сюда
-## добавить бросок (как Cannon.use_action) или попап подсказки. Параметр оставлен ради интерфейса
-## carryables: Player всегда зовёт use_action(aim_point).
-func use_action(_aim_point: Vector2) -> void:
-	pass
 
 
 ## Масштаб узла (у гнезда носильщика): |global_scale| — по нему делим, чтобы мировой размер остался.
