@@ -94,6 +94,10 @@ func start_campaign(from_level: int = 0) -> void:
 ## Перейти на уровень (индекс с нуля) — загрузка сцены уровня.
 func go_to_level(level_index: int) -> void:
 	index = clampi(level_index, 0, LEVELS.size() - 1)
+	# В уровне музыка меню не играет.
+	var music := get_node_or_null(^"/root/Music")
+	if music != null:
+		music.call(&"stop")
 	if get_tree().current_scene != null and get_tree().current_scene.scene_file_path == LEVEL_SCENE:
 		get_tree().reload_current_scene()
 	else:
@@ -144,6 +148,7 @@ func on_level_won() -> void:
 	_advancing = true
 	# Уровень пройден — открываем следующий и запоминаем.
 	best_level = maxi(best_level, mini(index + 1, LEVELS.size() - 1))
+	Sfx.play(&"win")
 	save_progress()
 	await get_tree().create_timer(ADVANCE_DELAY).timeout
 	_advancing = false

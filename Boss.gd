@@ -211,6 +211,7 @@ func take_hit(_damage: float, _direction: Vector2) -> void:
 		print("[BOSS] отскок: он не подставился")
 		return
 	hp -= 1
+	Sfx.play(&"boss_hit")
 	_end_vulnerable()
 	print("[BOSS] попадание! осталось %d" % hp)
 	if hp <= 0:

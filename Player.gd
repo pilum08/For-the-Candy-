@@ -549,6 +549,7 @@ func _shoot() -> void:
 	if projectile_scene == null:
 		return
 	_shoot_timer = shoot_cooldown
+	Sfx.play(&"shoot")
 	_recoil_timer = recoil_time          # рывок назад, потом такой же рывок в исходное
 	_face_timer = shoot_face_time
 
@@ -939,6 +940,7 @@ func die() -> void:
 	if is_dead:
 		return            # защита от двойного вызова: шипы + враг в одном кадре и т. п.
 	is_dead = true
+	Sfx.play(&"death")
 	# --- 1. Мгновенно: герой больше не действует, и его больше никто не видит -----------
 	velocity = Vector2.ZERO
 	# Руки разжимаются насовсем: _put_down_item() уже вернул и предмет, и кисти; вызов ниже — на

@@ -272,6 +272,7 @@ func _die() -> void:
 	if _state == State.DEAD:
 		return
 	_state = State.DEAD
+	Sfx.play(&"enemy_die")
 	died.emit(self)
 	# Труп не положен — моб разлетается на части (MobDeathBurst.gd) в двух случаях, по порядку:
 	#   1) какая-то яма уже заполнена целиком и выпал шанс decay_chance_when_pit_full;

@@ -221,6 +221,7 @@ func poke() -> void:
 	if _carrier == null or _poke_left > 0.0:
 		return
 	_poke_left = poke_cooldown
+	Sfx.play(&"spear")
 	_lunge()
 	var user: Node2D = _carrier as Node2D
 	if user == null:
@@ -274,6 +275,7 @@ func use_action(aim_point: Vector2) -> void:
 	gravity_scale = 0.0
 	linear_velocity = direction * throw_speed
 	angular_velocity = 0.0
+	Sfx.play(&"throw")
 	_flying = true
 	_fly_timer = 0.0
 	_hit_area.monitoring = true

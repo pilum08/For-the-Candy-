@@ -96,6 +96,7 @@ var _post_delay: float = 0.0
 
 
 func _ready() -> void:
+	Sfx.play(&"explosion")
 	# Размер живёт на спрайте, а не на корне: кадры сжаты в файлах до ≈35% исходного рисунка.
 	sprite.scale = Vector2.ONE * ArtScale.scale_of(FRAME_NATIVE_MULT, 1.0)
 	if explosion_textures.is_empty():

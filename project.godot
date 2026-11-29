@@ -23,6 +23,8 @@ Bot="*res://debug/bot.gd"
 Hints="*res://ui/hint_director.gd"
 Game="*res://levels/game.gd"
 Pause="*res://ui/pause_menu.gd"
+Sfx="*res://audio/sfx.gd"
+Music="*res://audio/music.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

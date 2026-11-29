@@ -276,6 +276,7 @@ func use_action(aim_point: Vector2) -> void:
 	var distance := to_aim.length()
 	if distance >= 1.0:
 		direction = to_aim / distance
+	Sfx.play(&"throw")
 	var full := maxf(_carrier_float(&"throw_full_distance", DEFAULT_THROW_FULL_DISTANCE), 1.0)
 	var t := clampf(distance / full, 0.0, 1.0)
 	launch(direction, lerpf(

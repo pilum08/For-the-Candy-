@@ -13,6 +13,9 @@ const DON_FACE := "res://Sprites/menu/don.png"
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	var music := get_node_or_null(^"/root/Music")
+	if music != null:
+		music.call(&"play_menu")
 
 
 func _build() -> void:
@@ -96,6 +99,7 @@ func _add_button(parent: Node, text: String, action: Callable) -> void:
 	button.add_theme_stylebox_override("hover", _style(Color(1.0, 0.94, 0.72, 1.0)))
 	button.add_theme_stylebox_override("pressed", _style(Color(0.92, 0.88, 0.78, 1.0)))
 	button.add_theme_stylebox_override("focus", _style(Color(1, 1, 1, 1)))
+	button.pressed.connect(func() -> void: Sfx.play(&"click"))
 	button.pressed.connect(action)
 	parent.add_child(button)
 

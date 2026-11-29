@@ -96,6 +96,7 @@ func _add_button(parent: Node, text: String, action: Callable) -> void:
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("hover", style)
 	button.add_theme_stylebox_override("pressed", style)
+	button.pressed.connect(func() -> void: Sfx.play(&"click"))
 	button.pressed.connect(action)
 	parent.add_child(button)
 
