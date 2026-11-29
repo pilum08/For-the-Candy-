@@ -66,6 +66,12 @@ var _win_done: bool = false
 ## Тестовый спавн новых мобов рядом с героем (--spawn-test): посмотреть, как они выглядят.
 var _spawn_test: bool = false
 var _spawn_done: bool = false
+## Тест босса: --boss-test по очереди делает его уязвимым и бьёт.
+var _boss_test: bool = false
+var _boss_step: int = 0
+## Телепорт героя: --at=X ставит его в эту точку (посмотреть дальнюю часть уровня).
+var _teleport_x: float = 0.0
+var _teleport_done: bool = false
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -91,6 +97,10 @@ func _ready() -> void:
 			_win_at = float(arg.get_slice("=", 1))
 		if arg == "--spawn-test":
 			_spawn_test = true
+		if arg == "--boss-test":
+			_boss_test = true
+		if arg.begins_with("--at="):
+			_teleport_x = float(arg.get_slice("=", 1))
 	set_physics_process(true)
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
@@ -107,6 +117,8 @@ func _physics_process(delta: float) -> void:
 	_tick_restart()
 	_tick_win_test()
 	_tick_spawn_test()
+	_tick_boss_test()
+	_tick_teleport()
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -229,6 +241,42 @@ func _tick_spawn_test() -> void:
 		get_tree().current_scene.add_child(mob)
 		mob.global_position = player.global_position + Vector2(300.0 + i * 190.0, -200.0)
 	print("[TEST] заспавнил тестовых мобов")
+
+
+## Телепорт героя (--at=X): один раз, через секунду после старта.
+func _tick_teleport() -> void:
+	if _teleport_done or _teleport_x == 0.0:
+		return
+	if Telemetry._elapsed() < 1.0:
+		return
+	_teleport_done = true
+	var player := get_tree().get_first_node_in_group(&"player") as Node2D
+	if player != null:
+		player.global_position.x = _teleport_x
+		print("[TEST] герой телепортирован на x=%.0f" % _teleport_x)
+
+
+## Тест босса: 3 цикла «сделать уязвимым → ударить». Проверяет всю цепочку до смерти и победы.
+func _tick_boss_test() -> void:
+	if not _boss_test or _boss_step >= 6:
+		return
+	var t := Telemetry._elapsed()
+	if t < 2.5 + float(_boss_step) * 0.7:
+		return
+	var boss := get_tree().get_first_node_in_group(&"boss")
+	if boss == null:
+		_boss_step = 6
+		return
+	if _boss_step % 2 == 0:
+		# Настоящий путь: кидаем труп в миску, босс сам должен начать жевать.
+		var corpse := (load("res://Corpse.tscn") as PackedScene).instantiate() as Node2D
+		get_tree().current_scene.add_child(corpse)
+		corpse.global_position = (boss as Node2D).global_position + Vector2(-109.0, -320.0)
+		print("[TEST] труп брошен в миску (шаг %d)" % _boss_step)
+	else:
+		boss.call(&"take_hit", 1.0, Vector2.RIGHT)
+		print("[TEST] удар по боссу, hp=%s" % str(boss.get(&"hp")))
+	_boss_step += 1
 
 
 func _save_shot(index: int) -> void:

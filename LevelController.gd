@@ -71,6 +71,7 @@ func _ready() -> void:
 		game.call_deferred(&"show_intro_if_needed")
 	# Копьё с прошлых уровней — в руки (тоже отложенно: сцена ещё собирается).
 	_grant_kept_spear.call_deferred()
+	_setup_boss.call_deferred()
 
 
 ## Победа: печатает «Победа!» ровно один раз. После поражения победа не объявляется.
@@ -130,6 +131,26 @@ func _level_data() -> LevelData:
 		return null
 	return game.call(&"current") as LevelData
 
+## Уровень с боссом: башню убираем, вместо неё ставим Повара. Победа придёт от него
+## (Boss._die зовёт LevelController.win).
+func _setup_boss() -> void:
+	var data := _level_data()
+	if data == null or not data.has_boss:
+		return
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var at := Vector2(1833.0, 13.0)
+	var tower := get_tree().get_first_node_in_group(TOWER_GROUP)
+	if tower != null:
+		at = (tower as Node2D).global_position
+		tower.queue_free()   # на босс-уровне башня не нужна
+	var boss := (preload("res://Boss.tscn") as PackedScene).instantiate() as Node2D
+	scene.add_child(boss)
+	boss.global_position = at + Vector2(-140.0, 0.0)
+	print("[BOSS] уровень с боссом: башня убрана, Повар приехал")
+
+
 ## Копьё, добытое на прошлых уровнях, Дон приносит с собой: оно сразу у него в руках.
 ## Копьё не добыто — ничего не делаем (обычный старт уровня).
 func _grant_kept_spear() -> void:
@@ -173,6 +194,9 @@ func _notify_game_win() -> void:
 func _connect_tower() -> void:
 	var tower := get_tree().get_first_node_in_group(TOWER_GROUP)
 	if tower == null:
+		var data := _level_data()
+		if data != null and data.has_boss:
+			return   # уровень с боссом: башни нет, победу объявит Boss._die
 		push_warning("LevelController: в сцене нет узла в группе \"tower\" — о разрушении башни я не узнаю.")
 		return
 	if not tower.has_signal(&"destroyed"):
