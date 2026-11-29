@@ -41,15 +41,15 @@ shape = SubResource("RectangleShape2D_ryguw")
 offset_left = -2000.0
 offset_top = -60.0
 offset_right = -1470.0
-offset_bottom = 60.0
-color = Color(0.82, 0.82, 0.86, 1)
+offset_bottom = 520.0
+color = Color(0.44, 0.345, 0.26, 1)
 
 [node name="VisualRight" type="ColorRect" parent="Ground" unique_id=2061305559]
 offset_left = -790.0
 offset_top = -60.0
 offset_right = 2143.0
-offset_bottom = 60.0
-color = Color(0.82, 0.82, 0.86, 1)
+offset_bottom = 520.0
+color = Color(0.44, 0.345, 0.26, 1)
 
 [node name="ShapeRight" type="CollisionShape2D" parent="Ground" unique_id=86759478]
 position = Vector2(676, 0)
