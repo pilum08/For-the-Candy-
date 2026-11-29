@@ -85,6 +85,8 @@ func is_last() -> bool:
 func start_campaign(from_level: int = 0) -> void:
 	index = clampi(from_level, 0, LEVELS.size() - 1)
 	_intro_shown = -1
+	if from_level == 0:
+		has_spear = false   # новая игра — без копья
 	_sync_telemetry()
 	go_to_level(index)
 
@@ -169,12 +171,15 @@ func load_progress() -> void:
 	if cfg.load(PROGRESS_PATH) != OK:
 		return
 	best_level = int(cfg.get_value("progress", "best_level", -1))
+	# Копьё — часть прогресса: без него «Продолжить» начинало бы уровень без награды.
+	has_spear = bool(cfg.get_value("progress", "has_spear", false))
 	volume = clampf(float(cfg.get_value("audio", "master", 0.8)), 0.0, 1.0)
 
 
 func save_progress() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "best_level", best_level)
+	cfg.set_value("progress", "has_spear", has_spear)
 	cfg.set_value("audio", "master", volume)
 	cfg.save(PROGRESS_PATH)
 
