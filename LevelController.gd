@@ -57,6 +57,7 @@ var _any_pit_full: bool = false
 
 
 func _ready() -> void:
+	_apply_balance()   # лимит трупов и задержки из balance/game_balance.tres
 	_connect_tower()
 	_connect_pits()
 
@@ -127,6 +128,16 @@ func _connect_pits() -> void:
 ## (см. is_any_pit_full). Обратно флаг не опускается.
 func _on_pit_completed() -> void:
 	_any_pit_full = true
+
+
+## Числа уровня из balance/game_balance.tres (лимит трупов сверх ям, шанс разлёта, пауза провала).
+func _apply_balance() -> void:
+	var b := Balance.cfg
+	if b == null:
+		return
+	corpse_reserve = b.level_corpse_reserve
+	decay_chance_when_pit_full = b.level_decay_chance
+	fail_reload_delay = b.level_fail_reload_delay
 
 
 # ============================================================================

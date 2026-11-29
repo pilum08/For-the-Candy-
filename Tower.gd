@@ -184,6 +184,7 @@ var _twitch_flip: float = 1.0
 # ЖИЗНЕННЫЙ ЦИКЛ
 # ============================================================================
 func _ready() -> void:
+	_apply_balance()   # прочность и темп спавна из balance/game_balance.tres
 	_hp = max_hp
 	# Размер считаем в конце кадра: узел Player в main.tscn стоит ПОСЛЕ башни, поэтому в этот
 	# момент Visual героя ещё носит число из сцены — к концу кадра Player._ready уже выставил
@@ -200,6 +201,18 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_tick_twitch(delta)   # рывок от попадания
 	_tick_spawn(delta)    # пачки мобов
+
+
+## Числа башни из balance/game_balance.tres: прочность, размер пачки, интервал, потолок живых.
+func _apply_balance() -> void:
+	var b := Balance.cfg
+	if b == null:
+		return
+	max_hp = b.tower_max_hp
+	group_size = b.tower_group_size
+	group_interval = b.tower_group_interval
+	max_alive = b.tower_max_alive
+	spawn_stagger = b.tower_spawn_stagger
 
 
 # ============================================================================

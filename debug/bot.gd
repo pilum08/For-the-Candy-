@@ -1,0 +1,521 @@
+extends Node
+## АВТОЛОАД Bot — автоплей для тестов баланса (этап 1).
+##
+## ЗАЧЕМ: проходить уровень без человека, чтобы мерить время, смерти и расход трупов.
+## В обычной игре выключен: включается только аргументом командной строки --bot
+## (после разделителя --) или из кода (Bot.enabled = true).
+##
+## ЧТО УМЕЕТ (v1, «тупой но живой»):
+##   * драться: подходит на дистанцию и кидает камни с баллистической поправкой;
+##   * таскать трупы к яме и швырять их в незаполненные секции;
+##   * брать пушку и стрелять по башне ядром (одна попытка — пушка одноразовая);
+##   * ходить вправо, чтобы дотриггерить волны, если трупов не хватает.
+##
+## ЧЕГО НЕ УМЕЕТ (честно, для отчёта): не прыгает через препятствия, не уклоняется,
+## не переигрывает после промаха ядром (сдаётся и пишет об этом в метрики).
+## Улучшать — этап 8 (баланс) и этап 2 (рестарт уровня).
+
+## Включён ли бот. Ставится в _ready по аргументу командной строки.
+var enabled: bool = false
+## Печатать состояние раз в PING_INTERVAL секунд.
+var verbose: bool = true
+
+## Как часто бот «думает», с. Между думами только отпускает нажатия.
+const THINK_INTERVAL := 0.1
+## Тап действия (нажать и отпустить): сколько секунд держим кнопку.
+const TAP_HOLD := 0.12
+## Дистанция, с которой бот начинает драться.
+const FIGHT_RANGE := 900.0
+## Дистанция, которую бот старается держать от моба.
+const KEEP_DISTANCE := 300.0
+## Радиус, в котором бот жмёт E (зона подбора у героя ~190 px, берём с запасом).
+const PICK_RANGE := 150.0
+## Где бот стоит, чтобы бросать трупы в яму (чуть правее правого края ямы).
+const DUMP_STAND_OFFSET := 90.0
+## Откуда бот стреляет по башне: на столько левее башни он встаёт.
+const TOWER_STAND_BACK := 830.0
+## Сколько секунд ждать после выстрела ядром, прежде чем признать провал.
+const AFTER_SHOT_WAIT := 12.0
+## Общий лимит времени забега, с: дольше — сдаёмся и пишем метрику.
+## Меняется аргументом --bot-timeout=<секунды> (удобно для коротких прогонов).
+var max_run_seconds: float = 900.0
+## Как часто печатать строку состояния, с.
+const PING_INTERVAL := 5.0
+## Гравитация трупа в полёте: RigidBody2D берёт гравитацию проекта (Godot по умолчанию 980).
+const CORPSE_GRAVITY := 980.0
+
+enum Mode { IDLE, FIGHT, FETCH_CORPSE, DUMP_CORPSE, FETCH_CANNON, SHOOT_TOWER, ROAM }
+
+var _mode: Mode = Mode.IDLE
+var _think_timer: float = 0.0
+## Действия, которые сейчас «зажаты» тапом: имя → сколько секунд ещё держать.
+var _tap_left: Dictionary = {}
+var _ping_timer: float = 0.0
+## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
+var _shot_wait: float = -1.0
+## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
+var _player: Node2D = null
+
+
+func _ready() -> void:
+	var user_args := OS.get_cmdline_user_args()
+	enabled = user_args.has("--bot")
+	verbose = enabled and not user_args.has("--bot-quiet")
+	for arg in user_args:
+		if arg.begins_with("--bot-timeout="):
+			max_run_seconds = maxf(float(arg.get_slice("=", 1)), 10.0)
+	set_physics_process(true)
+	if enabled:
+		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
+		Telemetry.run_finished.connect(_on_run_finished)
+
+
+func _physics_process(delta: float) -> void:
+	_tick_taps(delta)
+	if not enabled:
+		return
+	if _shot_wait >= 0.0:
+		_shot_wait += delta
+		if _shot_wait > AFTER_SHOT_WAIT:
+			_give_up("ядро не свалило башню")
+			return
+	_think_timer -= delta
+	if _think_timer > 0.0:
+		return
+	_think_timer = THINK_INTERVAL
+	_think()
+	if verbose:
+		_ping_timer -= THINK_INTERVAL
+		if _ping_timer <= 0.0:
+			_ping_timer = PING_INTERVAL
+			_ping()
+
+
+## Строка состояния раз в PING_INTERVAL: по ней видно, где бот застрял и почему.
+func _ping() -> void:
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player == null:
+		return
+	var pit := get_tree().get_first_node_in_group(&"pits")
+	var free_corpses := 0
+	for c in get_tree().get_nodes_in_group(&"corpses"):
+		if is_instance_valid(c) and c.get(&"_carrier") == null:
+			free_corpses += 1
+	var carried: Node = player.call(&"carried_item")
+	print("[BOT] x=%d hp=%s режим=%s трупов=%d яма=%d/%d врагов=%d руки=%s" % [
+		int(player.global_position.x),
+		str(player.get(&"hp")),
+		_mode_name(_mode),
+		free_corpses,
+		_filled_sections(pit),
+		_sections(pit).size(),
+		get_tree().get_nodes_in_group(&"enemies").size(),
+		"пусто" if carried == null else String(carried.name),
+	])
+
+
+# ============================================================================
+# ВВОД: тапы и удержания
+# ============================================================================
+## Нажать действие на TAP_HOLD секунд (для just_pressed). Повторный вызов, пока кнопка зажата,
+## ничего не делает — иначе is_action_just_pressed не сработает.
+func _tick_taps(delta: float) -> void:
+	if _tap_left.is_empty():
+		return
+	for action in _tap_left.keys():
+		_tap_left[action] = float(_tap_left[action]) - delta
+		if float(_tap_left[action]) <= 0.0:
+			Input.action_release(action)
+			_tap_left.erase(action)
+
+
+func _tap(action: StringName) -> void:
+	if _tap_left.has(action):
+		return
+	Input.action_press(action)
+	_tap_left[action] = TAP_HOLD
+
+
+func _hold(action: StringName) -> void:
+	if not _tap_left.has(action):
+		Input.action_press(action)
+
+
+func _release(action: StringName) -> void:
+	if _tap_left.has(action):
+		_tap_left.erase(action)
+	Input.action_release(action)
+
+
+func _release_all() -> void:
+	for action in [&"move_left", &"move_right", &"shoot", &"interact"]:
+		_release(action)
+
+
+## Идти к X: жмём одно направление, другое отпускаем.
+## Пока яма не заполнена, левее её правого края не идём — там смерть.
+func _move_to_x(target_x: float, dead_zone: float = 16.0) -> void:
+	var pit: Node = get_tree().get_first_node_in_group(&"pits")
+	if pit != null and not _is_pit_full(pit):
+		target_x = maxf(target_x, _walk_left_limit(pit))
+	var dx := target_x - _player.global_position.x
+	if absf(dx) <= dead_zone:
+		_release(&"move_left")
+		_release(&"move_right")
+		return
+	if dx > 0.0:
+		_release(&"move_left")
+		_hold(&"move_right")
+	else:
+		_release(&"move_right")
+		_hold(&"move_left")
+
+
+## Целимся: говорим герою точку прицела (курсор мыши в headless недоступен).
+func _aim_at(point: Vector2) -> void:
+	_player.set("aim_override", point)
+
+
+# ============================================================================
+# ДУМА
+# ============================================================================
+func _think() -> void:
+	if Telemetry.result != "":
+		return
+	_player = get_tree().get_first_node_in_group(&"player")
+	if _player == null:
+		return
+	if _player.get(&"is_dead") == true:
+		_release_all()
+		return
+	if Telemetry._elapsed() > max_run_seconds:
+		_give_up("лимит времени забега")
+		return
+
+	var carried: Node = _player.call(&"carried_item")
+	if carried != null and _is_cannon(carried):
+		_shoot_tower(carried)
+		return
+	if carried != null:
+		_dump_corpse(carried)
+		return
+
+	var pit: Node = get_tree().get_first_node_in_group(&"pits")
+	var pit_full := pit == null or _is_pit_full(pit)
+	var enemy := _nearest_enemy()
+	var corpse := _nearest_free_corpse(pit)
+
+	# 1) Пушка уже взята и лежит где-то? Нет — сначала трупы в яму.
+	if pit_full:
+		var cannon := _find_cannon()
+		_fetch_cannon(cannon)
+		return
+
+	# 2) Есть труп под ногами — тащим в яму (если не прижали враги вплотную).
+	if corpse != null and (enemy == null or _dist_to(enemy) > FIGHT_RANGE * 0.55):
+		_fetch(corpse, Mode.FETCH_CORPSE)
+		return
+
+	# 3) Есть враг — дерёмся.
+	if enemy != null and _dist_to(enemy) <= FIGHT_RANGE:
+		_fight(enemy)
+		return
+
+	# 4) Пусто: идём к башне будить спавн, но не вплотную.
+	var x: float = _player.global_position.x
+	if x < 1350.0:
+		_set_mode(Mode.ROAM)
+		_move_to_x(1350.0, 40.0)
+		_release(&"shoot")
+		return
+	_set_mode(Mode.IDLE)
+	_release_all()
+
+
+# ============================================================================
+# РЕЖИМЫ
+# ============================================================================
+func _fight(enemy: Node2D) -> void:
+	_set_mode(Mode.FIGHT)
+	var dist := _dist_to(enemy)
+	# Держим дистанцию: подошли близко — отходим, далеко — подходим.
+	var ex: float = enemy.global_position.x
+	var px: float = _player.global_position.x
+	var want := ex - px
+	if dist < KEEP_DISTANCE:
+		_move_to_x(px - signf(want) * 120.0, 20.0)
+	elif dist > KEEP_DISTANCE * 1.8:
+		_move_to_x(ex, 60.0)
+	else:
+		_release(&"move_left")
+		_release(&"move_right")
+	# Баллистическая поправка: камень летит по дуге, целимся по решению уравнения.
+	var from: Vector2 = _player.global_position + Vector2(0, -160)
+	var to: Vector2 = enemy.global_position + Vector2(0, -90)
+	var dir := _ballistic_dir(from, to, 900.0, 1400.0)
+	_aim_at(from + dir * 800.0)
+	_hold(&"shoot")
+
+
+func _fetch(item: Node, mode: Mode) -> void:
+	_set_mode(mode)
+	var target: Vector2 = item.global_position
+	if _dist_to(item) <= PICK_RANGE:
+		_move_to_x(target.x, 12.0)
+		_aim_at(target)
+		_tap(&"interact")
+		return
+	_move_to_x(target.x, 30.0)
+
+
+func _dump_corpse(corpse: Node) -> void:
+	_set_mode(Mode.DUMP_CORPSE)
+	var pit: Node = get_tree().get_first_node_in_group(&"pits")
+	var section := _nearest_empty_section(pit)
+	if section == null:
+		# Яма заполнена, а труп в руках — просто кладём его.
+		_tap(&"interact")
+		return
+	# Встаём НА ЗАПОЛНЕННУЮ секцию рядом с целью: над пустой секцией пола нет, там смерть.
+	var stand_x := _stand_for_section(pit, section)
+	if absf(_player.global_position.x - stand_x) > 30.0:
+		_move_to_x(stand_x, 20.0)
+		_release(&"shoot")
+		return
+	_release(&"move_left")
+	_release(&"move_right")
+	# Труп летит по дуге (RigidBody2D, гравитация проекта), поэтому целимся с баллистической
+	# поправкой и заведомо далеко (distance >= throw_full_distance → скорость броска максимальная).
+	var from: Vector2 = corpse.global_position
+	var to: Vector2 = section.global_position + Vector2(0, 10.0)
+	var dir := _ballistic_dir(from, to, 1200.0, CORPSE_GRAVITY)
+	_aim_at(from + dir * 1200.0)
+	_tap(&"shoot")
+
+
+func _shoot_tower(cannon: Node) -> void:
+	_set_mode(Mode.SHOOT_TOWER)
+	var tower: Node2D = get_tree().get_first_node_in_group(&"tower")
+	if tower == null:
+		_give_up("башни нет")
+		return
+	var stand_x: float = tower.global_position.x - TOWER_STAND_BACK
+	var dx: float = _player.global_position.x - stand_x
+	if absf(dx) > 40.0:
+		_move_to_x(stand_x, 30.0)
+		_release(&"shoot")
+		return
+	_release(&"move_left")
+	_release(&"move_right")
+	# Целимся в середину корпуса башни (её хитбокс: от земли до -536 px).
+	var from: Vector2 = cannon.global_position
+	var to: Vector2 = tower.global_position + Vector2(0, -260)
+	var dir := _ballistic_dir(from, to, 1450.0, 1400.0)
+	_aim_at(from + dir * 1200.0)
+	# Ждём, пока дуло довернётся (aim_speed_deg 360), и только потом жмём ЛКМ.
+	if _shot_wait < 0.0:
+		_shot_wait = 0.0
+		await get_tree().create_timer(0.35).timeout
+		_tap(&"shoot")
+
+
+func _fetch_cannon(cannon: Node) -> void:
+	if cannon == null:
+		_give_up("пушка пропала, яма заполнена")
+		return
+	_fetch(cannon, Mode.FETCH_CANNON)
+
+
+# ============================================================================
+# ПОИСК ЦЕЛЕЙ
+# ============================================================================
+func _nearest_enemy() -> Node2D:
+	var best: Node2D = null
+	var best_d := INF
+	for e in get_tree().get_nodes_in_group(&"enemies"):
+		if not is_instance_valid(e):
+			continue
+		var d := _dist_to(e)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## Свободный труп на земле (не в руках, не в яме).
+func _nearest_free_corpse(pit: Node) -> Node2D:
+	var best: Node2D = null
+	var best_d := INF
+	for c in get_tree().get_nodes_in_group(&"corpses"):
+		if not is_instance_valid(c):
+			continue
+		if c.get(&"_carrier") != null:
+			continue
+		var p: Vector2 = c.global_position
+		if pit != null and _inside_pit(pit, p) and p.y > 20.0:
+			continue   # уже в яме — его не достать
+		if pit != null and p.x < _walk_left_limit(pit) and not _is_pit_full(pit):
+			continue   # за ямой, а яма ещё не заполнена — не дойдём (см. _move_to_x)
+		var d := _dist_to(c)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+func _find_cannon() -> Node2D:
+	for item in get_tree().get_nodes_in_group(&"carryables"):
+		if is_instance_valid(item) and _is_cannon(item) and item.get(&"_carrier") == null:
+			return item
+	return null
+
+
+func _is_cannon(node: Node) -> bool:
+	var script: Script = node.get_script()
+	return script != null and String(script.resource_path).ends_with("Cannon.gd")
+
+
+## Где встать, чтобы бросить труп в пустую секцию: на соседней ЗАПОЛНЕННОЙ секции
+## (над пустой пола нет — туда падают). Нет соседей — с края ямы.
+func _stand_for_section(pit: Node, section: Node2D) -> float:
+	var half := float(section.get(&"section_width")) * 0.5
+	for s in _sections(pit):
+		if not is_instance_valid(s) or s == section:
+			continue
+		if int(s.get(&"state")) == 0:
+			continue   # пустая — не пол
+		var dx: float = s.global_position.x - section.global_position.x
+		if absf(dx) > 2.5 * half or absf(dx) < 0.5 * half:
+			continue   # не соседняя
+		# Стоим на краю соседки, ближнем к цели (dx — от цели к соседке, идём в обратную сторону).
+		return s.global_position.x - signf(dx) * (half - 35.0)
+	return _pit_right_edge(pit) + DUMP_STAND_OFFSET
+
+
+## Самое левое место, где есть пол: край самой левой заполненной секции (плюс запас),
+## а пока ни одна не заполнена — правый край ямы.
+func _walk_left_limit(pit: Node) -> float:
+	var limit := _pit_right_edge(pit) + 40.0
+	for s in _sections(pit):
+		if not is_instance_valid(s) or int(s.get(&"state")) == 0:
+			continue
+		var half := float(s.get(&"section_width")) * 0.5
+		limit = minf(limit, s.global_position.x - half + 25.0)
+	return limit
+
+
+func _nearest_empty_section(pit: Node) -> Node2D:
+	if pit == null:
+		return null
+	var best: Node2D = null
+	var best_d := INF
+	var ref_x: float = _player.global_position.x if _player != null else 0.0
+	for s in _sections(pit):
+		if not is_instance_valid(s):
+			continue
+		if int(s.get(&"state")) != 0:   # PitSection.State.EMPTY == 0
+			continue
+		var d := absf(s.global_position.x - ref_x)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+## Секции ямы (их создаёт Pit в рантайме; список — приватный, но читать его можно).
+func _sections(pit: Node) -> Array:
+	if pit == null or not is_instance_valid(pit):
+		return []
+	return pit.get(&"_sections")
+
+
+## Сколько секций уже заполнено (для лога состояния).
+func _filled_sections(pit: Node) -> int:
+	var filled := 0
+	for s in _sections(pit):
+		if is_instance_valid(s) and int(s.get(&"state")) != 0:
+			filled += 1
+	return filled
+
+
+func _is_pit_full(pit: Node) -> bool:
+	if pit == null:
+		return true
+	return _nearest_empty_section(pit) == null
+
+
+func _pit_right_edge(pit: Node) -> float:
+	if pit == null:
+		return 0.0
+	return pit.global_position.x + float(pit.get(&"pit_width")) * 0.5
+
+
+func _inside_pit(pit: Node, p: Vector2) -> bool:
+	var half: float = float(pit.get(&"pit_width")) * 0.5
+	return p.x > pit.global_position.x - half and p.x < pit.global_position.x + half
+
+
+func _dist_to(node: Node2D) -> float:
+	if _player == null or not is_instance_valid(node):
+		return INF
+	return _player.global_position.distance_to(node.global_position)
+
+
+# ============================================================================
+# БАЛЛИСТИКА
+# ============================================================================
+## Направление броска с поправкой на гравитацию: низкая дуга, чтобы попасть в точку to
+## из точки from при начальной скорости v и гравитации g. Вне досягаемости — прямая линия.
+func _ballistic_dir(from: Vector2, to: Vector2, v: float, g: float) -> Vector2:
+	var dx := to.x - from.x
+	var dy_up := -(to.y - from.y)   # вверх положительно
+	var adx := absf(dx)
+	if adx < 1.0:
+		return Vector2(0.0, -1.0)
+	var v2 := v * v
+	var disc := v2 * v2 - g * (g * adx * adx + 2.0 * dy_up * v2)
+	if disc < 0.0:
+		return (to - from).normalized()
+	var tan := (v2 - sqrt(disc)) / (g * adx)
+	var dir := Vector2(signf(dx), -tan).normalized()
+	return dir
+
+
+# ============================================================================
+# СЛУЖЕБНОЕ
+# ============================================================================
+func _set_mode(mode: Mode) -> void:
+	if mode == _mode:
+		return
+	_mode = mode
+	if verbose:
+		print("[BOT] режим: %s" % _mode_name(mode))
+
+
+func _mode_name(mode: Mode) -> String:
+	match mode:
+		Mode.IDLE: return "покой"
+		Mode.FIGHT: return "бой"
+		Mode.FETCH_CORPSE: return "несу труп"
+		Mode.DUMP_CORPSE: return "бросаю труп в яму"
+		Mode.FETCH_CANNON: return "иду за пушкой"
+		Mode.SHOOT_TOWER: return "стреляю по башне"
+		Mode.ROAM: return "иду вправо за волнами"
+	return "?"
+
+
+func _on_run_finished(_result: String, _stats: Dictionary) -> void:
+	_release_all()
+	if not enabled:
+		return
+	# Даём метрикам дописаться в файл и выходим — так заканчивается прогон в консоли/CI.
+	await get_tree().create_timer(1.5).timeout
+	get_tree().quit()
+
+
+func _give_up(reason: String) -> void:
+	if not enabled:
+		return
+	print("[BOT] сдаюсь: %s" % reason)
+	_release_all()
+	Telemetry.give_up(reason)

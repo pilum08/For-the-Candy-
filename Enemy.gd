@@ -106,6 +106,7 @@ const TURN_DEAD_ZONE := 8.0
 # ЖИЗНЕННЫЙ ЦИКЛ
 # ============================================================================
 func _ready() -> void:
+	_apply_balance()   # общие числа мобов из balance/game_balance.tres
 	# Дерево частей, поза покоя и лицо уже собраны MobVisual: он ребёнок, его _ready идёт раньше.
 	_hp = max_hp
 	_apply_enemy_scale()
@@ -127,6 +128,19 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 	_update_state()
 	_tick_attack(delta)
+
+
+## Общие числа мобов из balance/game_balance.tres. Экспорты вида (у ножевого моба это
+## attack_damage_mult и attack_reach) баланс НЕ трогает: это характер вида, а не общая настройка.
+func _apply_balance() -> void:
+	var b := Balance.cfg
+	if b == null:
+		return
+	max_hp = b.enemy_max_hp
+	speed = b.enemy_speed
+	contact_damage = b.enemy_contact_damage
+	attack_cooldown = b.enemy_attack_cooldown
+	knockback = b.enemy_knockback
 
 
 # ============================================================================

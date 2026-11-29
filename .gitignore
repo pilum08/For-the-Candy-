@@ -1,3 +1,5 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+# веб-сборка (этап 1): экспорт складываем сюда, в git не тащим
+.build/

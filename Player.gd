@@ -347,8 +347,13 @@ var _arm_back_z_relative: bool = true
 ## Умер ли герой. Смерть — только через die(), повторный вызов ничего не делает.
 var is_dead: bool = false
 
+## Точка прицела извне (Vector2) — её ставит бот (debug/bot.gd) или тест-скрипт, когда мышь
+## недоступна (headless). null — обычное поведение: целимся в курсор (см. aim_point).
+var aim_override: Variant = null
+
 
 func _ready() -> void:
+	_apply_balance()   # числа баланса поверх экспортов сцены
 	Rig.apply(self, RIG)   # расставляет суставы и спрайты по таблице RIG (см. выше)
 	_arm_rest_angle = _attach("Muzzle").angle()  # «покой» руки: шарик дальше и выше плеча
 	_carry_base = carry_point.position            # база для carry_offset_* (см. _apply_art_scale)
@@ -360,6 +365,40 @@ func _ready() -> void:
 	_apply_pose(_pose_for_state())
 	hp = max_hp
 	_connect_hud()
+
+
+## Числа из единой таблицы баланса (balance/game_balance.tres): правим экспорты ДО первого кадра,
+## поэтому в инспекторе сцены может стоять старое число, а в игре работает баланс.
+## Balance.cfg == null (файла нет) — остаются экспорты сцены, как до этапа 1.
+func _apply_balance() -> void:
+	var b := Balance.cfg
+	if b == null:
+		return
+	max_hp = b.player_max_hp
+	speed = b.player_speed
+	shoot_cooldown = b.player_shoot_cooldown
+	idle_pose_fps = b.player_idle_pose_fps
+	smile_face_time = b.player_smile_face_time
+	death_hold_time = b.player_death_hold_time
+	throw_speed_min = b.player_throw_speed_min
+	throw_speed_max = b.player_throw_speed_max
+	throw_full_distance = b.player_throw_full_distance
+	carry_speed_mult = b.player_carry_speed_mult
+	knockback_speed = b.player_knockback_speed
+	knockback_time = b.player_knockback_time
+	death_total_time = b.player_death_total_time
+
+
+## Куда герой целится: точка, заданная извне (aim_override — её ставит бот/тест), либо курсор мыши.
+func aim_point() -> Vector2:
+	if aim_override is Vector2:
+		return aim_override
+	return get_global_mouse_position()
+
+
+## Что в руках (null — пусто). Публичная ссылка на предмет для бота и тестов.
+func carried_item() -> Node:
+	return _carried if is_instance_valid(_carried) else null
 
 
 ## Подписать HUD (узел из группы "hud") на hp_changed и отдать ему текущее HP.
@@ -433,7 +472,7 @@ func _update_state() -> void:
 # ============================================================================
 ## Направление взгляда = сторона курсора; передняя рука едет за курсором.
 func _update_aim() -> void:
-	var to_mouse := get_global_mouse_position() - global_position
+	var to_mouse := aim_point() - global_position
 	if absf(to_mouse.x) > aim_facing_dead_zone:
 		_facing = 1 if to_mouse.x > 0.0 else -1
 		_apply_art_scale()  # зеркалим визуал через scale.x
@@ -445,7 +484,7 @@ func _update_aim() -> void:
 		return
 
 	var shoulder := arm_front.global_position
-	var aim_vec := get_global_mouse_position() - shoulder
+	var aim_vec := aim_point() - shoulder
 	# Переводим направление в локальные оси визуала (учёт зеркала по scale.x).
 	var local_dir := Vector2(aim_vec.x * float(_facing), aim_vec.y)
 	if local_dir.length_squared() < 1.0:
@@ -509,7 +548,7 @@ func _shoot() -> void:
 	_face_timer = shoot_face_time
 
 	var origin := muzzle.global_position
-	var dir := get_global_mouse_position() - origin
+	var dir := aim_point() - origin
 	if dir.length_squared() < 1.0:
 		dir = Vector2(float(_facing), 0.0)
 	var shot := projectile_scene.instantiate()
@@ -634,7 +673,7 @@ func _use_item() -> void:
 	if item == null:
 		return
 	_recoil_timer = recoil_time   # рывок передней руки, без плавности (см. _recoil_angle)
-	item.call(&"use_action", get_global_mouse_position())
+	item.call(&"use_action", aim_point())
 	if is_instance_valid(item) and item.get_parent() == carry_point:
 		return                    # предмет остался в руках — руки заняты, как и были
 	_carried = null        # руки пусты: с этого момента подъём кистей запрещён
