@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://levels/level_data.gd" id="1_level"]
+[ext_resource type="Resource" path="res://spawn_table_l4.tres" id="2_table"]
 
 [resource]
 script = ExtResource("1_level")
@@ -27,3 +28,4 @@ tower_hp = 1000.0
 tower_group_size = 3
 tower_group_interval = 8.0
 tower_max_alive = 9
+spawn_table = ExtResource("2_table")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://ProjectileData.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://Sprites/mobs/spit.png" id="2_spit"]
+
+[resource]
+script = ExtResource("1_data")
+texture = ExtResource("2_spit")
+native_mult = 1.0
+size_mult = 1.0
+speed = 620.0
+gravity = 900.0
+lifetime = 3.0
+damage = 1.0
+pierce_enemies = false
+can_damage_tower = false
+report_miss = false

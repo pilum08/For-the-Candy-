@@ -1,0 +1,58 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://MobRigData.gd" id="1_rig"]
+
+[resource]
+script = ExtResource("1_rig")
+parts = [{
+"name": "Body",
+"texture": "res://Sprites/mobs/tank/body.png",
+"parent": "",
+"attach_pos": Vector2(0, 0),
+"pivot_px": Vector2(270, 458),
+"z_index": 0
+}, {
+"name": "Head",
+"texture": "res://Sprites/mobs/tank/head.png",
+"parent": "Body",
+"attach_pos": Vector2(0, -379.4),
+"pivot_px": Vector2(150, 230),
+"z_index": 0
+}, {
+"name": "Face",
+"texture": "res://Sprites/mobs/tank/face_idle.png",
+"parent": "Head",
+"attach_pos": Vector2(0, -144),
+"pivot_px": Vector2(130, 105),
+"z_index": 0
+}, {
+"name": "ArmL",
+"texture": "res://Sprites/mobs/tank/arm_l.png",
+"parent": "Body",
+"attach_pos": Vector2(-180, -315.25),
+"pivot_px": Vector2(60, 52),
+"z_index": 0
+}, {
+"name": "ArmR",
+"texture": "res://Sprites/mobs/tank/arm_r.png",
+"parent": "Body",
+"attach_pos": Vector2(180, -315.25),
+"pivot_px": Vector2(60, 52),
+"z_index": 0
+}]
+art_scale = 0.21
+walk_poses = [
+{"body_pos": Vector2(0, -3), "body_rot": -3, "head_pos": Vector2(0, 0), "head_rot": 3, "arm_l_rot": 18, "arm_r_rot": -12},
+{"body_pos": Vector2(0, -7), "body_rot": 0, "head_pos": Vector2(0, -2), "head_rot": -2, "arm_l_rot": -10, "arm_r_rot": 10},
+{"body_pos": Vector2(0, -3), "body_rot": 3, "head_pos": Vector2(0, 0), "head_rot": -3, "arm_l_rot": -16, "arm_r_rot": 16}
+]
+idle_poses = [
+{"body_pos": Vector2(0, 0), "body_rot": 0, "head_pos": Vector2(0, 0), "head_rot": -2, "arm_l_rot": 3, "arm_r_rot": -3},
+{"body_pos": Vector2(0, -2), "body_rot": 1, "head_pos": Vector2(0, -1), "head_rot": 2, "arm_l_rot": -3, "arm_r_rot": 3}
+]
+pose_fps = 7.0
+idle_pose_fps = 2.0
+face_idle = "res://Sprites/mobs/tank/face_idle.png"
+face_damage = "res://Sprites/mobs/tank/face_damage.png"
+face_attack = "res://Sprites/mobs/tank/face_hit.png"
+corpse_texture = "res://Sprites/mobs/tank/corpse.png"

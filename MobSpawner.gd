@@ -82,6 +82,7 @@ var _alive: Array[Node] = []
 # ЖИЗНЕННЫЙ ЦИКЛ
 # ============================================================================
 func _ready() -> void:
+	_apply_level()   # таблица мобов уровня (levels/level_N.tres)
 	# Ввод для тестовой клавиши включаем явно (TODO: убрать вместе с _unhandled_input).
 	# DebugKeys.ENABLED — общий выключатель: при false клавиша F1 не делает ничего.
 	set_process_unhandled_input(DebugKeys.ENABLED and test_key_enabled)
@@ -155,6 +156,18 @@ func spawn_group(count: int, table: SpawnTable = null, interval: float = 0.0) ->
 # ============================================================================
 # ЖИВЫЕ МОБЫ
 # ============================================================================
+## Таблица мобов из паспорта уровня: на поздних уровнях подмешиваются прыгуны, харкуны и
+## толстяки. В уровне таблица не задана — играем на таблице сцены.
+func _apply_level() -> void:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return
+	var data: LevelData = game.call(&"current")
+	if data == null or data.spawn_table == null:
+		return
+	default_table = data.spawn_table
+
+
 ## Сколько заспавненных мобов ещё живо.
 func alive_count() -> int:
 	var live: Array[Node] = []

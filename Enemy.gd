@@ -309,6 +309,8 @@ func _enter_corpse(world: Node, corpse: Node2D, at: Vector2, art_scale: float, l
 	if world == null:
 		corpse.queue_free()   # мира нет (сцена без корня) — класть труп некуда
 		return
+	# Труп должен выглядеть как тот, кто умер: у каждого вида свой паспорт (риг).
+	corpse.set(&"mob_rig", rig())
 	world.add_child(corpse)
 	corpse.global_position = at
 	if corpse.has_method("setup"):

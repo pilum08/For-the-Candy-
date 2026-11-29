@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SpawnTable" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://SpawnTable.gd" id="1_table"]
+[ext_resource type="Script" path="res://SpawnEntry.gd" id="2_entry"]
+[ext_resource type="PackedScene" path="res://Enemy.tscn" id="s0"]
+[ext_resource type="PackedScene" path="res://Enemy_jumper.tscn" id="s1"]
+[ext_resource type="PackedScene" path="res://Enemy_spitter.tscn" id="s2"]
+[ext_resource type="PackedScene" path="res://Enemy_tank.tscn" id="s3"]
+[ext_resource type="PackedScene" path="res://Enemy_knife.tscn" id="s4"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s0")
+weight = 2.0
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s1")
+weight = 2.0
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s2")
+weight = 2.0
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s3")
+weight = 1.0
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s4")
+weight = 1.0
+
+[resource]
+script = ExtResource("1_table")
+entries = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4")]

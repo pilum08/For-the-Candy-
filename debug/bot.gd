@@ -63,6 +63,9 @@ var _restart_done: bool = false
 ## Тест перехода между уровнями: --win-at=3 — на этой секунде объявить победу.
 var _win_at: float = -1.0
 var _win_done: bool = false
+## Тестовый спавн новых мобов рядом с героем (--spawn-test): посмотреть, как они выглядят.
+var _spawn_test: bool = false
+var _spawn_done: bool = false
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -86,6 +89,8 @@ func _ready() -> void:
 			_restart_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--win-at="):
 			_win_at = float(arg.get_slice("=", 1))
+		if arg == "--spawn-test":
+			_spawn_test = true
 	set_physics_process(true)
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
@@ -101,6 +106,7 @@ func _physics_process(delta: float) -> void:
 	_tick_shots(delta)
 	_tick_restart()
 	_tick_win_test()
+	_tick_spawn_test()
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -205,6 +211,24 @@ func _tick_win_test() -> void:
 	if controller != null:
 		print("[TEST] принудительная победа")
 		controller.call(&"win")
+
+
+## Тестовый спавн: по одному мобу каждого нового вида рядом с героем.
+func _tick_spawn_test() -> void:
+	if not _spawn_test or _spawn_done:
+		return
+	if Telemetry._elapsed() < 2.0:
+		return
+	_spawn_done = true
+	var player := get_tree().get_first_node_in_group(&"player") as Node2D
+	if player == null:
+		return
+	var scenes := ["res://Enemy_jumper.tscn", "res://Enemy_spitter.tscn", "res://Enemy_tank.tscn"]
+	for i in scenes.size():
+		var mob := (load(scenes[i]) as PackedScene).instantiate() as Node2D
+		get_tree().current_scene.add_child(mob)
+		mob.global_position = player.global_position + Vector2(300.0 + i * 190.0, -200.0)
+	print("[TEST] заспавнил тестовых мобов")
 
 
 func _save_shot(index: int) -> void:
