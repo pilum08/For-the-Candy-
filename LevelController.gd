@@ -72,6 +72,7 @@ func _ready() -> void:
 	# Копьё с прошлых уровней — в руки (тоже отложенно: сцена ещё собирается).
 	_grant_kept_spear.call_deferred()
 	_setup_boss.call_deferred()
+	_add_foreground.call_deferred()
 
 
 ## Победа: печатает «Победа!» ровно один раз. После поражения победа не объявляется.
@@ -130,6 +131,17 @@ func _level_data() -> LevelData:
 	if game == null:
 		return null
 	return game.call(&"current") as LevelData
+
+## Земля на первом плане: полоса травы и земли, которая едет поверх мира и быстрее него.
+## Отдельным узлом, чтобы main.tscn оставался сценой уровня, а не свалкой слоёв.
+func _add_foreground() -> void:
+	var scene := get_tree().current_scene
+	if scene == null or scene.get_node_or_null(^"Foreground") != null:
+		return
+	var fg := (preload("res://ui/foreground.gd") as GDScript).new() as Node
+	fg.name = "Foreground"
+	scene.add_child(fg)
+
 
 ## Уровень с боссом: башню убираем, вместо неё ставим Повара. Победа придёт от него
 ## (Boss._die зовёт LevelController.win).
