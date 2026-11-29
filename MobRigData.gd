@@ -27,9 +27,9 @@ extends Resource
 ## pose_fps / idle_pose_fps — частота смены кадров (кадров в секунду): смена рывковая,
 ## как в стоп-моушене, плавных переходов между кадрами нет.
 ##
-## ЛИЦА (face_idle / face_damage) — картинки для части Face: MobVisual возвращает её к
+## ЛИЦА (face_idle / face_damage / face_attack) — картинки для части Face: MobVisual возвращает её к
 ## face_idle и на время подменяет на face_damage, когда моб получает урон (см.
-## MobVisual.flash_damage_face). Пусто — лицо не подменяется.
+## MobVisual.flash_damage_face), а на время удара — на face_attack (set_attack_face). Пусто — лицо не подменяется.
 ##
 ## ТРУП (corpse_texture) — картинка для Corpse.tscn; масштаб трупа = art_scale.
 ##
@@ -79,6 +79,8 @@ extends Resource
 @export_file("*.png") var face_idle: String = ""
 ## Лицо урона (часть Face) — подменяет покой, когда моб получает попадание.
 @export_file("*.png") var face_damage: String = ""
+## Лицо удара (часть Face) — показывается на время замаха (см. MobVisual.set_attack_face).
+@export_file("*.png") var face_attack: String = ""
 
 @export_group("Труп")
 ## Картинка трупа для Corpse.tscn. Пусто — труп рисует картинку из своей сцены.

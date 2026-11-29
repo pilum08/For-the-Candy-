@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://Sprites/background/Deep_Sky_L1_par-0.png" id="1_sky"]
+[ext_resource type="Texture2D" path="res://Sprites/background/Mount_L2_par-15.png" id="2_mount"]
+
+[node name="ParallaxBackground" type="ParallaxBackground"]
+
+[node name="SkyLayer" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0, 0)
+
+[node name="SkySprite" type="Sprite2D" parent="SkyLayer"]
+scale = Vector2(1.152, 1.0357)
+z_index = -10
+texture = ExtResource("1_sky")
+centered = false
+
+[node name="MountLayer" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.15, 0.15)
+motion_mirroring = Vector2(1000, 0)
+
+[node name="MountSprite" type="Sprite2D" parent="MountLayer"]
+position = Vector2(0, -53.6)
+z_index = -5
+texture = ExtResource("2_mount")
+centered = false
+
+[node name="Layer3" type="ParallaxLayer" parent="."]
+
+[node name="Layer4" type="ParallaxLayer" parent="."]
+
+[node name="Layer5" type="ParallaxLayer" parent="."]

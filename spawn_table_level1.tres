@@ -2,17 +2,17 @@
 
 [ext_resource type="Script" uid="uid://dkykexmw2qg2p" path="res://SpawnTable.gd" id="1_table"]
 [ext_resource type="Script" uid="uid://cvahmnrr0swng" path="res://SpawnEntry.gd" id="2_entry"]
-[ext_resource type="PackedScene" path="res://Enemy.tscn" id="3_yellow"]
-[ext_resource type="PackedScene" path="res://Enemy_test.tscn" id="4_test"]
+[ext_resource type="PackedScene" uid="uid://bea5sjeei7iwq" path="res://Enemy.tscn" id="3_yellow"]
+[ext_resource type="PackedScene" uid="uid://dthaawb3o5uhj" path="res://Enemy_knife.tscn" id="4_knife"]
 
 [sub_resource type="Resource" id="SpawnEntry_yellow"]
 script = ExtResource("2_entry")
 mob_scene = ExtResource("3_yellow")
 
-[sub_resource type="Resource" id="SpawnEntry_test"]
+[sub_resource type="Resource" id="SpawnEntry_knife"]
 script = ExtResource("2_entry")
-mob_scene = ExtResource("4_test")
+mob_scene = ExtResource("4_knife")
 
 [resource]
 script = ExtResource("1_table")
-entries = [SubResource("SpawnEntry_yellow"), SubResource("SpawnEntry_test")]
+entries = [SubResource("SpawnEntry_yellow"), SubResource("SpawnEntry_knife")]

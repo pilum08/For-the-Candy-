@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://dthaawb3o5uhj"]
+
+[ext_resource type="Script" uid="uid://denttqojtynld" path="res://Enemy.gd" id="1_enemy"]
+[ext_resource type="Script" uid="uid://bp7hgvxm3i0ba" path="res://MobVisual.gd" id="2_visual"]
+[ext_resource type="Resource" path="res://enemy_knife.tres" id="3_rig"]
+[ext_resource type="PackedScene" path="res://Corpse.tscn" id="10_corpse"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(113.61, 152.46)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hit"]
+size = Vector2(98.7, 130.2)
+
+[node name="Enemy" type="CharacterBody2D" unique_id=873405179 groups=["enemies"]]
+collision_layer = 2
+collision_mask = 4
+floor_snap_length = 4.0
+script = ExtResource("1_enemy")
+max_hp = 2.0
+attack_damage_mult = 1.0
+attack_reach = 40.0
+attack_cooldown = 1.5
+corpse_scene = ExtResource("10_corpse")
+
+[node name="Collider" type="CollisionShape2D" parent="." unique_id=1761636807]
+position = Vector2(-1.05, -76.23)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="HitBox" type="Area2D" parent="." unique_id=897208135]
+collision_layer = 32
+monitorable = false
+
+[node name="Shape" type="CollisionShape2D" parent="HitBox" unique_id=155506307]
+position = Vector2(-1.05, -65.1)
+shape = SubResource("RectangleShape2D_hit")
+
+[node name="Visual" type="Node2D" parent="." unique_id=2049714229]
+texture_filter = 1
+scale = Vector2(0.21, 0.21)
+script = ExtResource("2_visual")
+rig = ExtResource("3_rig")

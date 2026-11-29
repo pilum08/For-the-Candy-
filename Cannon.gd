@@ -57,6 +57,14 @@ const TOWER_GROUP: StringName = &"tower"
 ## глобальных классов редактора): по нему объявлены поля Ball Scene / Ball Data в инспекторе.
 const ProjectileData := preload("res://ProjectileData.gd")
 
+
+## Выстрел начался (_used = true, ядро и вспышка уже на подходе): по нему Player показывает лицо
+## выстрела (Player._on_cannon_fire_started).
+signal fire_started
+## Исход выстрела: ядро исчезло — попало в башню (true) или ушло впустую (false). Лицо исхода
+## показывает Player (Player._on_cannon_shot_result); шлётся ДО fail(), который перезагружает сцену.
+signal shot_result(hit_tower: bool)
+
 @export_group("Размер")
 ## Во сколько раз ИСХОДНЫЙ рисунок пушки больше файла в проекте (исходная ширина / ширина файла).
 ## Sprites/cannon.png — 630×337, файл ровно такой → 1.0. Уменьшишь картинку — поставь сюда
@@ -331,6 +339,8 @@ func use_action(_aim_point: Vector2) -> void:
 	# body.global_rotation ≈ π − угол дула, и поворот RIGHT даёт направление видимого дула.
 	var from := muzzle.global_position
 	var dir := Vector2.RIGHT.rotated(body.global_rotation)
+	# Выстрел состоялся: герой показывает лицо выстрела, пока играют вспышка и дым.
+	fire_started.emit()
 	# Вспышка/дым — в точке дула, пока пушка ещё в руках (со сломом она уедет из CarryPoint).
 	var effect := _spawn_fire()
 	_fire(from, dir)
@@ -488,6 +498,8 @@ func _on_ball_gone() -> void:
 		return
 	_outcome_reported = true
 	_ball = null
+	# Исход выстрела — герою (Player._on_cannon_shot_result) ДО fail(): fail перезагружает сцену.
+	shot_result.emit(_ball_hit_tower)
 	if _ball_missed:
 		_fail_level(miss_reason)
 	elif _ball_hit_tower and not _tower_destroyed:

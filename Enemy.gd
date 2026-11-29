@@ -44,8 +44,14 @@ const HITBOX_OFFSET := Vector2(-5.0, -310.0)
 ## Горизонтальная скорость погони, px/с.
 @export var speed: float = 165.0
 @export var gravity: float = 1400.0
-## Урон касанием: игрок умирает от касания мгновенно, потому по умолчанию огромный.
-@export var contact_damage: float = 999.0
+## Урон касанием (для Player это HP): удар рукой снимает contact_damage * attack_damage_mult.
+@export var contact_damage: float = 2.0
+## Длительность позы и лица удара, с (см. ATTACK_POSE и MobVisual.set_attack_face).
+@export var attack_anim_time: float = 0.3
+## Множитель урона удара рукой: урон = contact_damage * attack_damage_mult (ножевой — 1.0).
+@export var attack_damage_mult: float = 0.5
+## Доп. дальность удара, пиксели арта: HitBox растягивается вперёд на эту величину (0 = только касание).
+@export var attack_reach: float = 0.0
 ## Пауза между ударами касанием, с.
 @export var attack_cooldown: float = 1.0
 ## Сила отката от попадания камня, px/с.
@@ -83,11 +89,15 @@ var _state: State = State.RUN
 var _look: int = ART_LOOK
 var _hp: float = 0.0
 var _attack_timer: float = 0.0
+## Сколько секунд ещё держать позу и лицо удара (замах).
+var _attack_anim_timer: float = 0.0
 var _knock_velocity := Vector2.ZERO
 var _knock_timer: float = 0.0
 ## Игрок внутри HitBox (или null).
 var _target: Node2D = null
 var _applied_scale: float = -1.0
+## Зеркало, под которое собраны формы (нужно, чтобы пересобирать HitBox при развороте).
+var _applied_mirror: float = 0.0
 
 ## Мёртвая зона разворота: при меньшем dx враг не дёргает зеркало туда-сюда.
 const TURN_DEAD_ZONE := 8.0
@@ -104,7 +114,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _state == State.ATTACK:
+	if _attack_anim_timer > 0.0:
 		visual.hold_pose(ATTACK_POSE)   # удар: разовая поза, листание стоит
 		return
 	visual.release_pose()               # вернулись к бегу/покою — листаем с первого кадра
@@ -162,6 +172,7 @@ func _update_state() -> void:
 # УДАР КАСАНИЕМ
 # ============================================================================
 func _tick_attack(delta: float) -> void:
+	_tick_attack_anim(delta)
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	if _state != State.ATTACK or _attack_timer > 0.0:
 		return
@@ -171,12 +182,25 @@ func _tick_attack(delta: float) -> void:
 	_attack(target)
 
 
-## Если цель умеет take_damage(amount) — зовём его. Иначе удар касанием смертелен:
-## у кого есть die() (герой) — тот умирает. Сигнал attacked — на будущую сцену смерти.
+## Замах: тикаем таймер позы и лица удара; по нулю возвращаем лицу покой/урон.
+func _tick_attack_anim(delta: float) -> void:
+	if _attack_anim_timer <= 0.0:
+		return
+	_attack_anim_timer = maxf(_attack_anim_timer - delta, 0.0)
+	if _attack_anim_timer <= 0.0:
+		visual.reset_face()
+
+
+## Урон удара = contact_damage * attack_damage_mult. Если цель умеет take_damage(amount) —
+## зовём его (отдаём урон и вектор от врага к цели). Иначе удар смертелен: у кого есть die() — тот умирает.
 func _attack(target: Node) -> void:
 	_attack_timer = attack_cooldown
+	_attack_anim_timer = attack_anim_time   # замах: поза и лицо удара на это время
+	visual.set_attack_face()
 	if target.has_method("take_damage"):
-		target.call("take_damage", contact_damage)
+		# Направление — от врага к цели: Player.take_damage отбрасывает героя по нему.
+		var dir := ((target as Node2D).global_position - global_position).normalized()
+		target.call("take_damage", int(contact_damage * attack_damage_mult), dir)
 		return
 	attacked.emit(target)
 	if target.has_method("die"):
@@ -290,9 +314,11 @@ func _apply_enemy_scale() -> void:
 	var s := visual.art_scale()   # масштаб арта — из паспорта моба (MobRigData.art_scale)
 	var mirror := 1.0 if _look == ART_LOOK else -1.0
 	visual.set_art_transform(mirror)   # зеркалим scale.x у Visual, физику корня не трогаем
-	if is_equal_approx(_applied_scale, s):
+	# Пересобираем формы и при развороте: выступ HitBox под attack_reach смотрит по взгляду.
+	if is_equal_approx(_applied_scale, s) and is_equal_approx(_applied_mirror, mirror):
 		return
 	_applied_scale = s
+	_applied_mirror = mirror
 	# Размеры коллизий меняем ОТЛОЖЕННО (см. _set_collision_size): _ready зовётся при add_child,
 	# а спавн может прийти из сигнала физики — менять состояние физики во время физического
 	# опроса (flushing queries) Godot запрещает.
@@ -307,9 +333,10 @@ func _set_collision_size(s: float, mirror: float) -> void:
 	collider.shape = rect
 	collider.position = Vector2(COLLIDER_OFFSET.x * s * mirror, COLLIDER_OFFSET.y * s)
 	var hit := RectangleShape2D.new()
-	hit.size = HITBOX_SIZE * s
+	var reach := attack_reach * s
+	hit.size = Vector2(HITBOX_SIZE.x * s + reach, HITBOX_SIZE.y * s)
 	hit_shape.shape = hit
-	hit_shape.position = HITBOX_OFFSET * s
+	hit_shape.position = Vector2(HITBOX_OFFSET.x * s - mirror * reach * 0.5, HITBOX_OFFSET.y * s)
 
 ## Направление взгляда эталонного арта: враг нарисован смотрящим ВЛЕВО
 ## (обе стопы и челюсть смотрят влево). Значит «как нарисовано» = взгляд влево,

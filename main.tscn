@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://Player.tscn" id="1_efxa6"]
 [ext_resource type="Script" uid="uid://bvihbd470mlxn" path="res://CameraFollow.gd" id="2_camfk"]
-[ext_resource type="PackedScene" path="res://Pit.tscn" id="4_pit"]
+[ext_resource type="PackedScene" uid="uid://bcvrjh87na7bm" path="res://Pit.tscn" id="4_pit"]
 [ext_resource type="Script" uid="uid://bmwsqnpmihyaj" path="res://MobSpawner.gd" id="5_spawner"]
 [ext_resource type="Resource" uid="uid://w67fj8barq7m" path="res://spawn_table_level1.tres" id="6_table"]
 [ext_resource type="Script" uid="uid://dj7bpabc0btxc" path="res://WaveManager.gd" id="7_waves"]
@@ -15,6 +15,8 @@
 [ext_resource type="PackedScene" path="res://Tower.tscn" id="13_tower"]
 [ext_resource type="Script" uid="uid://5xpjbqckc7cl" path="res://LevelController.gd" id="14_level"]
 [ext_resource type="PackedScene" uid="uid://cl88vmwdq5s11" path="res://Cannon.tscn" id="15_cannon"]
+[ext_resource type="PackedScene" path="res://ParallaxBackground.tscn" id="16_parallax"]
+[ext_resource type="PackedScene" path="res://HUD.tscn" id="17_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ryguw"]
 size = Vector2(530, 120)
@@ -23,6 +25,8 @@ size = Vector2(530, 120)
 size = Vector2(2932, 120)
 
 [node name="World" type="Node2D" unique_id=659129046]
+
+[node name="ParallaxBackground" parent="." unique_id=101644509 instance=ExtResource("16_parallax")]
 
 [node name="Ground" type="StaticBody2D" parent="." unique_id=345283093]
 position = Vector2(0, 60)
@@ -72,17 +76,22 @@ group_size = 2
 spawner = NodePath("../MobSpawner")
 
 [node name="Player" parent="." unique_id=1694100496 instance=ExtResource("1_efxa6")]
-position = Vector2(-1573, -77)
+position = Vector2(-250, -77)
 idle_pose_fps = 2.0
 shoot_cooldown = 0.5
+smile_face_time = 5.0
 death_hold_time = 0.2
 
 [node name="Camera" type="Camera2D" parent="Player" unique_id=1797260378 groups=["camera"]]
 position = Vector2(0, -140)
-limit_left = -2000
+limit_left = -2160
+limit_top = -10000170
+limit_right = 9999840
+limit_bottom = 9999830
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 script = ExtResource("2_camfk")
+left_limit = -2500
 
 [node name="Encounter1" parent="." unique_id=2007818204 instance=ExtResource("11_encounter")]
 position = Vector2(250, 0)
@@ -113,6 +122,10 @@ spawner = NodePath("../MobSpawner")
 
 [node name="LevelController" type="Node" parent="." unique_id=489809977 groups=["level_controller"]]
 script = ExtResource("14_level")
+corpse_reserve = 2
 
 [node name="Cannon" parent="." unique_id=467123817 instance=ExtResource("15_cannon")]
-position = Vector2(-1624, -2)
+position = Vector2(-1852, -36)
+recoil_speed = 70.0
+
+[node name="HUD" parent="." unique_id=698036179 instance=ExtResource("17_hud")]

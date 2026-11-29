@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bcvrjh87na7bm"]
 
-[ext_resource type="Script" path="res://Pit.gd" id="1_pit"]
-[ext_resource type="Script" path="res://SpikeZone.gd" id="2_spikes"]
+[ext_resource type="Script" uid="uid://wktd2uethn1g" path="res://Pit.gd" id="1_pit"]
+[ext_resource type="Script" uid="uid://kel43lk8xiqu" path="res://SpikeZone.gd" id="2_spikes"]
+[ext_resource type="Texture2D" uid="uid://fhi6il2qncfx" path="res://Sprites/background/pit.png" id="3_pitart"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pit_bottom"]
 size = Vector2(680, 40)
@@ -9,32 +10,31 @@ size = Vector2(680, 40)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pit_spikes"]
 size = Vector2(680, 30)
 
-[node name="Pit" type="Node2D" groups=["pits"]]
+[node name="Pit" type="Node2D" unique_id=1632158635 groups=["pits"]]
 script = ExtResource("1_pit")
 
-[node name="Bottom" type="StaticBody2D" parent="."]
+[node name="Bottom" type="StaticBody2D" parent="." unique_id=1852865035]
 position = Vector2(0, 130)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Bottom"]
+[node name="Shape" type="CollisionShape2D" parent="Bottom" unique_id=1121487727]
 shape = SubResource("RectangleShape2D_pit_bottom")
 
-[node name="SpikeZone" type="Area2D" parent="."]
+[node name="SpikeZone" type="Area2D" parent="." unique_id=1229723870]
 position = Vector2(0, 95)
 collision_layer = 0
-collision_mask = 1
 script = ExtResource("2_spikes")
 
-[node name="Shape" type="CollisionShape2D" parent="SpikeZone"]
+[node name="Shape" type="CollisionShape2D" parent="SpikeZone" unique_id=2082904809]
 shape = SubResource("RectangleShape2D_pit_spikes")
 
-[node name="Visual" type="ColorRect" parent="SpikeZone"]
+[node name="Visual" type="Sprite2D" parent="." unique_id=701815931]
 z_index = -1
-offset_left = -340.0
-offset_top = -35.0
-offset_right = 340.0
-offset_bottom = 35.0
-color = Color(0.34, 0.31, 0.36, 1)
+texture_filter = 1
+position = Vector2(-1.8607966, 95)
+scale = Vector2(0.80450356, 0.77892)
+texture = ExtResource("3_pitart")
+offset = Vector2(13.5, -79.97)
 
-[node name="Sections" type="Node2D" parent="."]
+[node name="Sections" type="Node2D" parent="." unique_id=1997055973]

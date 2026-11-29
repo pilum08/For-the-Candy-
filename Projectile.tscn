@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cmsq7ei10lh6k"]
 
-[ext_resource type="Script" path="res://Projectile.gd" id="1_e7peq"]
+[ext_resource type="Script" uid="uid://csnxgpcoounjn" path="res://Projectile.gd" id="1_e7peq"]
 [ext_resource type="Resource" path="res://stone_projectile.tres" id="2_data"]
 
 [node name="Projectile" type="Area2D" unique_id=1336172631]

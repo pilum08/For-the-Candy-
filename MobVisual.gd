@@ -8,7 +8,7 @@ extends Node2D
 ##   * листает walk_poses / idle_poses с частотой pose_fps / idle_pose_fps, когда моб
 ##     бежит или стоит (кто из них какой — решает скрипт врага через set_moving);
 ##   * держит лицо: покой из паспорта (face_idle) и подмена на face_damage на время
-##     (flash_damage_face);
+##     (flash_damage_face), и лицо удара face_attack на время замаха (set_attack_face);
 ##   * даёт доступ к суставу по имени (part) — навесить дуло, точку вылета камня и т. п.
 ##
 ## ЧТО ПИШЕТ СКРИПТ ВРАГА (всё, что связано с поведением):
@@ -35,6 +35,7 @@ var _parts: Dictionary = {}
 var _face: Sprite2D = null
 var _face_idle: Texture2D = null
 var _face_damage: Texture2D = null
+var _face_attack: Texture2D = null
 var _walk: Array = []
 var _idle: Array = []
 var _pose_fps: float = 0.0
@@ -46,6 +47,8 @@ var _pose_timer: float = 0.0
 var _holding: bool = false
 ## Сколько секунд ещё держать лицо урона.
 var _face_timer: float = 0.0
+## Лицо удара показано (замах) — старше лица урона и покоя, пока Enemy не позовёт reset_face.
+var _face_attack_active: bool = false
 
 
 func _ready() -> void:
@@ -66,12 +69,14 @@ func build(data: MobRigData) -> void:
 	_face = _node(FACE_PART) as Sprite2D
 	_face_idle = null
 	_face_damage = null
+	_face_attack = null
 	if _face != null:
 		_face_idle = _face.texture                                    # картинка из паспорта
 		if not rig.face_idle.is_empty():                              # face_idle главнее
 			_face_idle = _texture(rig.face_idle)
 			_face.texture = _face_idle
 		_face_damage = _texture(rig.face_damage)
+		_face_attack = _texture(rig.face_attack)
 	_walk = rig.walk_poses
 	_idle = rig.idle_poses
 	_pose_fps = rig.pose_fps
@@ -79,6 +84,7 @@ func build(data: MobRigData) -> void:
 	_moving = false
 	_holding = false
 	_face_timer = 0.0
+	_face_attack_active = false
 	reset_poses()
 	var first: Array = _walk if not _walk.is_empty() else _idle
 	if not first.is_empty():
@@ -249,8 +255,25 @@ func flash_damage_face() -> void:
 	_face_timer = 2.0 / maxf(_pose_fps, 0.001)
 
 
+## Показать лицо удара (MobRigData.face_attack) на время замаха — зовёт Enemy перед ударом.
+## Держится, пока Enemy не позовёт reset_face() (в отличие от flash_damage_face, само не гаснет).
+func set_attack_face() -> void:
+	if _face == null or _face_attack == null:
+		return
+	_face_attack_active = true
+	_face.texture = _face_attack
+
+
+## Вернуть лицо к покою/урону после удара (см. set_attack_face).
+func reset_face() -> void:
+	_face_attack_active = false
+
+
 func _update_face(delta: float) -> void:
 	if _face == null:
+		return
+	if _face_attack_active:
+		_face.texture = _face_attack
 		return
 	_face_timer = maxf(_face_timer - delta, 0.0)
 	# Смена лица рывком, без плавности: пару кадров лицо «урон», потом обратно.

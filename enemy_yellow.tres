@@ -110,4 +110,5 @@ pose_fps = 7.0
 idle_pose_fps = 2.0
 face_idle = "res://Sprites/enemy/Enemy_idle_face.png"
 face_damage = "res://Sprites/enemy/Enemy_damage_face.png"
+face_attack = "res://Sprites/enemy/Enemy_hit_face.png"
 corpse_texture = "res://Sprites/enemy/Enemy_corpse.png"

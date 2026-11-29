@@ -69,6 +69,13 @@ const FACE_SHOOT: Texture2D = preload("res://Sprites/DON_shoot_face-2.png")
 ## Лицо смерти: оверлей ТОГО ЖЕ размера (290x319, как idle и shoot), поэтому смерть меняет
 ## у Face только текстуру — смещение и масштаб остаются прежними (см. _swap_face).
 const FACE_DEAD: Texture2D = preload("res://Sprites/DON_dead_face.png")
+## Лицо урона (тоже 290x319): показывается на время отскока после попадания (см. take_damage).
+const FACE_DAMAGE: Texture2D = preload("res://Sprites/DON_damage_face.png")
+## Эмоции Дона (те же 290x319): выстрел из пушки, ноша, промах ядра и попадание в башню.
+const FACE_CANNON_SHOOT: Texture2D = preload("res://Sprites/DON_cannon_shoot_face.png")
+const FACE_HEAVINESS: Texture2D = preload("res://Sprites/DON_heaviness_face.png")
+const FACE_MISS: Texture2D = preload("res://Sprites/DON_miss_face.png")
+const FACE_SMILE: Texture2D = preload("res://Sprites/DON_smile_face-2.png")
 
 # ============================================================================
 # ТАБЛИЦЫ ПОЗ
@@ -222,11 +229,29 @@ const AIR_DOWN_POSE: Dictionary = {
 @export var drop_offset: Vector2 = Vector2(900.0, 0.0)
 ## Пауза после подбора и после «положить» (с): одно нажатие E не сделает два действия.
 @export var interact_cooldown: float = 0.2
+## Сколько секунд держится лицо выстрела из пушки: не меньше анимации вспышки CannonFire,
+## иначе лицо успеет мигнуть в «несу тяжесть» (см. _on_cannon_fire_started).
+@export var cannon_shoot_face_time: float = 0.7
+## Сколько секунд держится лицо промаха (ядро ушло в пустую). Лицо улыбки — smile_face_time ниже.
+@export var cannon_result_face_time: float = 0.8
+## Сколько секунд держится лицо улыбки: ядро попало в башню. Лицо промаха живёт столько же,
+## сколько стоит в cannon_result_face_time.
+@export var smile_face_time: float = 0.8
 ## Скорость броска у самого героя и на предельной дистанции (px/с).
 @export var throw_speed_min: float = 450.0
 @export var throw_speed_max: float = 1200.0
 ## Дистанция до курсора, на которой бросок набирает throw_speed_max (px).
 @export var throw_full_distance: float = 500.0
+
+@export_group("Здоровье")
+## Сколько попаданий герой держит (столько сердечек в HUD, см. HUD.gd).
+@export var max_hp: int = 2
+## Текущее HP: в _ready() выставляется в max_hp, дальше меняется через take_damage().
+@export var hp: int = 2
+## Скорость отскока героя после урона, px/с (у врага это knockback).
+@export var knockback_speed: float = 300.0
+## Сколько секунд длится отскок и держится лицо урона.
+@export var knockback_time: float = 0.22
 
 @export_group("Смерть")
 ## Сколько секунд герой стоит с мёртвым лицом (замер), прежде чем части разлетятся.
@@ -238,6 +263,8 @@ const AIR_DOWN_POSE: Dictionary = {
 
 ## Герой умер (аргумент — сам герой). Сигнал на будущую сцену смерти.
 signal died(player: Node)
+## HP героя изменилось — для HUD и будущего счёта. Аргумент — новое значение.
+signal hp_changed(new_hp: int)
 
 # ============================================================================
 # УЗЛЫ
@@ -274,6 +301,10 @@ var _facing: int = 1
 var _shoot_timer: float = 0.0
 var _recoil_timer: float = 0.0
 var _face_timer: float = 0.0
+## Идёт отскок после урона: пока > 0, _move не читает ввод (см. take_damage).
+var _knock_timer: float = 0.0
+## Сколько ещё держать лицо урона (ставится вместе с отскоком).
+var _damage_face_timer: float = 0.0
 var _arm_rest_angle: float = 0.0
 var _applied_art_scale: float = -1.0
 ## Позиция гнезда трупа прямо из Player.tscn: экспорты carry_offset_* сдвигают её.
@@ -281,6 +312,17 @@ var _carry_base := Vector2.ZERO
 ## Руки заняты трупом: публичный флаг «несу». Ставится и сбрасывается сам — сеттером
 ## _carried ниже, поэтому отдельно его править не надо (его читает can_shoot).
 var is_carrying: bool = false
+## Эмоции Дона (см. _update_face). Старшинство: исход выстрела → выстрел из пушки → предмет в
+## руках → бросок камня → покой. Живут на таймерах, флаги держат их в согласии с таймерами.
+var is_carrying_face: bool = false
+var is_shooting_face: bool = false
+var showing_result_face: bool = false
+## Какое лицо показать после выстрела: true — попадание в башню (улыбка), false — промах.
+var result_face_hit: bool = false
+var _cannon_shoot_face_timer: float = 0.0
+var _result_face_timer: float = 0.0
+## Пушка в руках: источник лиц выстрела и исхода (её сигналы fire_started / shot_result).
+var _cannon: Node = null
 ## Предмет в руках (null — руки пусты): труп или пушка — любой из группы "carryables".
 ## Нести можно ровно один, см. _interact.
 ## Сеттер держит is_carrying в согласии с руками: где бы _carried ни меняли, флаг верен.
@@ -288,6 +330,7 @@ var _carried: Node = null:
 	set(value):
 		_carried = value
 		is_carrying = value != null
+		is_carrying_face = value != null   # лицо «несу тяжесть»: руки заняты предметом
 ## ЛКМ уже потрачена броском: пока кнопку не отпустят, выстрела не будет. Иначе то самое
 ## нажатие, которым бросили труп, следующим кадром создаёт снаряд (ЛКМ-то ещё зажата).
 var _shoot_consumed: bool = false
@@ -315,6 +358,18 @@ func _ready() -> void:
 	face.visible = face_enabled
 	_pose_index = 0
 	_apply_pose(_pose_for_state())
+	hp = max_hp
+	_connect_hud()
+
+
+## Подписать HUD (узел из группы "hud") на hp_changed и отдать ему текущее HP.
+## Отложенно: HUD идёт ниже по дереву и к _ready героя ещё не готов.
+func _connect_hud() -> void:
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud == null or not hud.has_method("on_hp_changed"):
+		return
+	hp_changed.connect(Callable(hud, "on_hp_changed"))
+	hud.call_deferred("on_hp_changed", hp)
 
 
 func _process(delta: float) -> void:
@@ -339,6 +394,12 @@ func _move(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y = minf(velocity.y + gravity * k * delta, max_fall_speed * k)
 
+	# Отскок после урона: пока он идёт, ввод не читается — герой летит туда, куда его толкнуло.
+	if _knock_timer > 0.0:
+		_knock_timer = maxf(_knock_timer - delta, 0.0)
+		move_and_slide()
+		_update_state()
+		return
 	# С предметом в руках герой идёт медленнее: множитель задаёт сам предмет (группа carryables),
 	# у трупа это Player.carry_speed_mult.
 	var carry_mult := 1.0
@@ -480,6 +541,7 @@ func _interact() -> void:
 	var item := _nearest_carryable()
 	if item != null:
 		_carried = item
+		_watch_item(item)   # пушка ещё сообщит о выстреле и его исходе
 		item.call(&"pickup", self)   # предмет сам знает, как встать в гнездо (интерфейс carryables)
 		save_z()        # порядок рук «как было» — вернуть его сможет restore_z
 		raise_arm_z()   # и кисти над предметом, пока is_carrying = true
@@ -521,6 +583,7 @@ func _item_value(prop: StringName, fallback: Variant) -> Variant:
 ## Кладёт предмет сам (put_down, интерфейс carryables): у трупа это его «положить», у пушки —
 ## возврат слоёв и физики на землю.
 func _put_down_item() -> void:
+	_unwatch_item()   # пушка уходит из рук: её сигналы больше не слушаем
 	var item := _carried
 	_carried = null        # руки пусты: с этого момента подъём кистей запрещён
 	restore_z(item)        # один возврат: руки из снимка + предмет по своему сохранённому z
@@ -645,11 +708,73 @@ func restore_z(item: Node = null) -> void:
 
 func _update_face(delta: float) -> void:
 	_face_timer = maxf(_face_timer - delta, 0.0)
+	_cannon_shoot_face_timer = maxf(_cannon_shoot_face_timer - delta, 0.0)
+	_result_face_timer = maxf(_result_face_timer - delta, 0.0)
+	_damage_face_timer = maxf(_damage_face_timer - delta, 0.0)
+	is_shooting_face = _cannon_shoot_face_timer > 0.0
+	showing_result_face = _result_face_timer > 0.0
 	if not face_enabled:
 		face.visible = false
 		return
 	face.visible = true
-	face.texture = FACE_SHOOT if _face_timer > 0.0 else FACE_IDLE
+	var tex := _face_texture()
+	if tex != null and face.texture != tex:
+		_swap_face(tex)
+
+
+## Текстура лица по старшинству (см. _update_face): урон, исход выстрела, выстрел, ноша, камень, покой.
+func _face_texture() -> Texture2D:
+	if _damage_face_timer > 0.0:
+		return FACE_DAMAGE
+	if showing_result_face:
+		return FACE_SMILE if result_face_hit else FACE_MISS
+	if is_shooting_face:
+		return FACE_CANNON_SHOOT
+	if is_carrying_face:
+		return FACE_HEAVINESS
+	return FACE_SHOOT if _face_timer > 0.0 else FACE_IDLE
+
+
+## Предмет в руках: у пушки (Cannon) слушаем её выстрел и его исход, у остальных (труп) — молчим:
+## лицо «несу тяжесть» и без сигналов ставит сеттер _carried.
+func _watch_item(item: Node) -> void:
+	if item == null or not item.has_signal(&"fire_started"):
+		_cannon = null
+		return
+	_cannon = item
+	_cannon.connect(&"fire_started", _on_cannon_fire_started)
+	_cannon.connect(&"shot_result", _on_cannon_shot_result)
+
+
+## Предмет ушёл из рук (положили по E, бросили, герой умер) — отписка от сигналов пушки. Предмет
+## мог уже исчезнуть из мира: связку тогда рвёт сам Godot, нам остаётся только забыть ссылку.
+func _unwatch_item() -> void:
+	if _cannon == null:
+		return
+	if is_instance_valid(_cannon):
+		if _cannon.is_connected(&"fire_started", _on_cannon_fire_started):
+			_cannon.disconnect(&"fire_started", _on_cannon_fire_started)
+		if _cannon.is_connected(&"shot_result", _on_cannon_shot_result):
+			_cannon.disconnect(&"shot_result", _on_cannon_shot_result)
+	_cannon = null
+
+
+## Пушка выстрелила (Cannon.fire_started): пока играют вспышка и дым — лицо выстрела.
+func _on_cannon_fire_started() -> void:
+	_cannon_shoot_face_timer = maxf(cannon_shoot_face_time, 0.0)
+	is_shooting_face = _cannon_shoot_face_timer > 0.0
+
+
+## Ядро исчезло (Cannon.shot_result): попало в башню — улыбка, ушло впустую — промах. Лицо
+## выстрела гасим (исход старше по старшинству), а подписку снимаем сами: пушка к этому моменту уже
+## сломалась и ушла из рук, второго исхода не будет.
+func _on_cannon_shot_result(hit_tower: bool) -> void:
+	_cannon_shoot_face_timer = 0.0
+	result_face_hit = hit_tower
+	var face_time := smile_face_time if hit_tower else cannon_result_face_time
+	_result_face_timer = maxf(face_time, 0.0)
+	showing_result_face = _result_face_timer > 0.0
+	_unwatch_item()
 
 
 # ============================================================================
@@ -709,7 +834,7 @@ func _apply_pose(p: Dictionary) -> void:
 
 
 # ============================================================================
-# СМЕРТЬ — ЕДИНСТВЕННАЯ ТОЧКА (шипы, враг касанием и всё будущее зовут только die())
+# ЖИЗНЬ И СМЕРТЬ (урон — take_damage(), смерть — die(): зовут шипы, враг и всё будущее)
 # ============================================================================
 ## Части героя, которые в смерти разлетаются обломками (см. die). Torso — сам спрайт торса:
 ## Skirt, ArmFront и Head — его братья по узлу Visual/Body, а не дети.
@@ -722,6 +847,23 @@ const DEATH_PARTS: Array[String] = [
 	"Visual/Body/ArmFront",
 	"Visual/Body/Head",
 ]
+
+
+## Получить урон: снять HP, при остатке — отскок от источника урона и лицо урона, иначе — die().
+## direction — вектор ОТ источника урона к герою (Enemy._attack, SpikeZone): героя отбрасывает
+## дальше по нему. Неуязвимости нет: пока враг касается, он бьёт каждый свой кулдаун.
+func take_damage(amount: int, direction: Vector2) -> void:
+	if is_dead:
+		return
+	hp = maxi(hp - amount, 0)
+	hp_changed.emit(hp)
+	if hp <= 0:
+		die()
+		return
+	# Отскок: скорость задаём напрямую, а _move не читает ввод, пока _knock_timer > 0.
+	velocity = direction.normalized() * knockback_speed
+	_knock_timer = knockback_time
+	_damage_face_timer = knockback_time
 
 
 ## Герой умер: замер с мёртвым лицом, разлёт частей обломками, перезапуск сцены.
