@@ -51,7 +51,8 @@ extends Resource
 @export var player_knockback_speed: float = 300.0
 @export var player_knockback_time: float = 0.22
 ## Полное время смерти: через столько секунд от начала die() сцена перезагружается.
-@export var player_death_total_time: float = 2.0
+## 1.2 с — чтобы рестарт был быстрым (этап 2): смерть видно, но ждать нечего.
+@export var player_death_total_time: float = 1.2
 
 # ============================================================================
 # МОБЫ (общее для всех видов)
@@ -91,7 +92,7 @@ extends Resource
 ## Шанс, что моб разлетится на части, если хоть одна яма уже заполнена (0–1).
 @export_range(0.0, 1.0, 0.05) var level_decay_chance: float = 0.5
 ## Пауза перед перезагрузкой сцены после поражения, с.
-@export var level_fail_reload_delay: float = 2.0
+@export var level_fail_reload_delay: float = 1.0
 
 # ============================================================================
 # ИНСТРУМЕНТЫ (бот и логи этапа 1)

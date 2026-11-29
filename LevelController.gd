@@ -60,6 +60,9 @@ func _ready() -> void:
 	_apply_balance()   # лимит трупов и задержки из balance/game_balance.tres
 	_connect_tower()
 	_connect_pits()
+	# R работает всегда, даже когда герой уже умер и сцена ждёт
+	# перезагрузки: повторная попытка должна быть мгновенной (пушка одноразовая, умирать часто).
+	set_process_unhandled_input(true)
 
 
 ## Победа: печатает «Победа!» ровно один раз. После поражения победа не объявляется.
@@ -86,6 +89,28 @@ func fail(reason: String) -> void:
 	# is_inside_tree() проверяем ПЕРВЫМ: get_tree() вне дерева в отладочной сборке тоже ругается.
 	if is_inside_tree() and get_tree().current_scene != null:
 		get_tree().reload_current_scene()
+
+
+## R — перезапуск уровня прямо сейчас, не дожидаясь паузы смерти или провала.
+## Это главная кнопка игры: пушка одноразовая, промах = новая попытка за секунду.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"restart"):
+		return
+	# Событие забираем ДО перезагрузки: после reload_current_scene узел уже вне дерева и
+	# get_viewport() вернёт null (проверено на прогоне бота).
+	var viewport := get_viewport()
+	if viewport != null:
+		viewport.set_input_as_handled()
+	_restart_now()
+
+
+## Перезагрузить сцену уровня немедленно. Зовёт R (см. _unhandled_input).
+func _restart_now() -> void:
+	# F6 (герой без уровня) — перезагружать нечего, молча выходим.
+	if not is_inside_tree() or get_tree().current_scene == null:
+		return
+	print("[RESTART] R — заново")
+	get_tree().reload_current_scene()
 
 
 # ============================================================================

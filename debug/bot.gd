@@ -51,6 +51,15 @@ var _think_timer: float = 0.0
 ## Действия, которые сейчас «зажаты» тапом: имя → сколько секунд ещё держать.
 var _tap_left: Dictionary = {}
 var _ping_timer: float = 0.0
+## Скриншоты для проверки визуала без ручного тыканья: аргумент --shot=2,6 (секунды от старта).
+## Пишет user://shots/shot_<n>.png. Нужен не боту, а мне/тебе для проверки картинки.
+var _shot_times: Array = []
+var _shot_t: float = 0.0
+var _shot_next: int = 0
+## Тест быстрого рестарта: --restart-at=3 — на указанной секунде нажать R по-настоящему
+## (через InputEventKey, чтобы событие дошло до LevelController._unhandled_input).
+var _restart_at: float = -1.0
+var _restart_done: bool = false
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -64,6 +73,11 @@ func _ready() -> void:
 	for arg in user_args:
 		if arg.begins_with("--bot-timeout="):
 			max_run_seconds = maxf(float(arg.get_slice("=", 1)), 10.0)
+		if arg.begins_with("--shot="):
+			for part in String(arg.get_slice("=", 1)).split(","):
+				_shot_times.append(float(part))
+		if arg.begins_with("--restart-at="):
+			_restart_at = float(arg.get_slice("=", 1))
 	set_physics_process(true)
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
@@ -72,6 +86,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_taps(delta)
+	_tick_shots(delta)
+	_tick_restart()
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -116,8 +132,7 @@ func _ping() -> void:
 
 # ============================================================================
 # ВВОД: тапы и удержания
-# ============================================================================
-## Нажать действие на TAP_HOLD секунд (для just_pressed). Повторный вызов, пока кнопка зажата,
+# ============================================================================## Нажать действие на TAP_HOLD секунд (для just_pressed). Повторный вызов, пока кнопка зажата,
 ## ничего не делает — иначе is_action_just_pressed не сработает.
 func _tick_taps(delta: float) -> void:
 	if _tap_left.is_empty():
@@ -127,6 +142,48 @@ func _tick_taps(delta: float) -> void:
 		if float(_tap_left[action]) <= 0.0:
 			Input.action_release(action)
 			_tap_left.erase(action)
+
+
+## Скриншоты по расписанию --shot=...: снимаем кадр и кладём в user://shots.
+func _tick_shots(delta: float) -> void:
+	if _shot_next >= _shot_times.size():
+		return
+	_shot_t += delta
+	if _shot_t < float(_shot_times[_shot_next]):
+		return
+	var index := _shot_next
+	_shot_next += 1
+	_save_shot(index)
+
+
+## Тест быстрого рестарта (--restart-at=N): шлём настоящее событие клавиши R.
+func _tick_restart() -> void:
+	if _restart_at < 0.0 or _restart_done:
+		return
+	if Telemetry._elapsed() < _restart_at:
+		return
+	_restart_done = true
+	print("[TEST] жму R (restart есть в InputMap: %s)" % str(InputMap.has_action(&"restart")))
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_R
+	press.pressed = true
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	var release := InputEventKey.new()
+	release.physical_keycode = KEY_R
+	release.pressed = false
+	Input.parse_input_event(release)
+
+
+func _save_shot(index: int) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	if image == null:
+		return
+	DirAccess.make_dir_recursive_absolute("user://shots")
+	var path := "user://shots/shot_%d.png" % index
+	image.save_png(path)
+	print("[SHOT] %s" % path)
 
 
 func _tap(action: StringName) -> void:
