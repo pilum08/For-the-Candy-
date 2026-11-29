@@ -29,3 +29,4 @@ tower_group_size = 2
 tower_group_interval = 10.0
 tower_max_alive = 8
 spawn_table = ExtResource("2_table")
+mount_tint = Color(0.86, 1, 0.9, 1)

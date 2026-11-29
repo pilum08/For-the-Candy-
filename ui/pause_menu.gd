@@ -1,23 +1,24 @@
 extends CanvasLayer
-## ПАУЗА НА ESC (автолоад Pause).
+## ПАУЗА НА ESC + ГРОМКОСТЬ (автолоад Pause).
 ##
 ## Зачем отдельным узлом: пауза должна работать поверх любой сцены и переживать перезагрузку
 ## уровня. Когда `get_tree().paused = true`, обычные узлы (герой, мобы, физика) замирают, а этот
-## узел живёт: у него process_mode = ALWAYS, иначе он не увидит нажатий.
+## узел живёт: у него process_mode = ALWAYS, иначе он не увидит ни клавиш, ни ползунка.
 ##
-## ЧТО УМЕЕТ: Esc — пауза/продолжить, R на паузе — начать уровень заново.
-## Громкость и настройки — этап 6, сюда они просто допишутся.
+## ЧТО УМЕЕТ: Esc — пауза/продолжить, R — начать уровень заново, ползунок громкости,
+## кнопка «В меню». Громкость хранит и применяет Game (user://progress.cfg).
 
 const FONT_TITLE := 56
-const FONT_HINT := 26
+const FONT_HINT := 24
 
 var _root: Control
+var _volume: HSlider
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_process_unhandled_input(true)   # без этого CanvasLayer не ловит клавиши
 	layer = 300
+	set_process_unhandled_input(true)   # без этого CanvasLayer не ловит клавиши
 	_build()
 	visible = false
 
@@ -25,20 +26,17 @@ func _ready() -> void:
 func _build() -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.03, 0.08, 0.72)
+	bg.color = Color(0.05, 0.03, 0.08, 0.78)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bg)
 
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 16)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 12)
 	_root.add_child(column)
 
 	var title := Label.new()
@@ -48,13 +46,58 @@ func _build() -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35, 1.0))
 	column.add_child(title)
 
-	for line in ["Esc — продолжить", "R — начать заново"]:
-		var label := Label.new()
-		label.text = line
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", FONT_HINT)
-		label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 1.0))
-		column.add_child(label)
+	var volume_label := Label.new()
+	volume_label.text = "Громкость"
+	volume_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	volume_label.add_theme_font_size_override("font_size", FONT_HINT)
+	volume_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 1.0))
+	column.add_child(volume_label)
+
+	_volume = HSlider.new()
+	_volume.min_value = 0.0
+	_volume.max_value = 1.0
+	_volume.step = 0.05
+	_volume.custom_minimum_size = Vector2(320, 28)
+	_volume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var game := get_node_or_null(^"/root/Game")
+	_volume.value = float(game.get(&"volume")) if game != null else 0.8
+	_volume.value_changed.connect(_on_volume_changed)
+	column.add_child(_volume)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 8)
+	column.add_child(spacer)
+
+	_add_button(column, "В МЕНЮ", _to_menu)
+	_add_button(column, "ЗАНОВО (R)", _restart)
+
+	var hint := Label.new()
+	hint.text = "Esc — продолжить"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", FONT_HINT)
+	hint.add_theme_color_override("font_color", Color(0.78, 0.74, 0.8, 1.0))
+	column.add_child(hint)
+
+
+func _add_button(parent: Node, text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(320, 52)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override("font_size", 24)
+	button.add_theme_color_override("font_color", Color(0.06, 0.05, 0.05, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(0.06, 0.05, 0.05, 1.0))
+	button.add_theme_color_override("font_pressed_color", Color(0.06, 0.05, 0.05, 1.0))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1, 1, 1, 1)
+	style.border_color = Color(0.05, 0.05, 0.05, 1.0)
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(18)
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("hover", style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.pressed.connect(action)
+	parent.add_child(button)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -65,11 +108,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not get_tree().paused:
 		return
 	if event.is_action_pressed(&"restart"):
-		# На паузе R работает отсюда: LevelController в паузе не получает ввод.
-		get_tree().paused = false
-		visible = false
-		if get_tree().current_scene != null:
-			get_tree().reload_current_scene()
+		_restart()
 		get_viewport().set_input_as_handled()
 
 
@@ -77,3 +116,27 @@ func _toggle() -> void:
 	var paused := not get_tree().paused
 	get_tree().paused = paused
 	visible = paused
+
+
+func _restart() -> void:
+	get_tree().paused = false
+	visible = false
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.call(&"restart_level")
+	elif get_tree().current_scene != null:
+		get_tree().reload_current_scene()
+
+
+func _to_menu() -> void:
+	get_tree().paused = false
+	visible = false
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.call(&"go_to_menu")
+
+
+func _on_volume_changed(value: float) -> void:
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.call(&"set_volume", value)

@@ -55,6 +55,10 @@ func _watch() -> void:
 	if _player.get(&"is_dead") == true:
 		_say_once("dead", "Ой. R — ещё разок", _head(), 3.0, true)
 		return
+	# Пока на экране карточка уровня — молчим: два облака разом читаются плохо.
+	var game := get_node_or_null(^"/root/Game")
+	if game != null and bool(game.get(&"intro_active")):
+		return
 	# Копьё в руках: главное управление из прототипа — удар на пробел. Показываем на любом
 	# уровне, поэтому ДО проверки «обучающий ли это уровень».
 	var held: Node = _player.call(&"carried_item")
@@ -65,10 +69,6 @@ func _watch() -> void:
 	if get_tree().get_first_node_in_group(&"boss") != null:
 		_say_once("boss_food", "Повар не подставится. Брось труп в миску!", _head(), 5.0)
 
-	# Пока на экране карточка уровня — молчим: два облака разом читаются плохо.
-	var game := get_node_or_null(^"/root/Game")
-	if game != null and bool(game.get(&"intro_active")):
-		return
 	# Обучающий набор — только на уровнях, где он просит его показать (сейчас это 1-й).
 	var data := _level_data()
 	if data != null and not data.hints_enabled:

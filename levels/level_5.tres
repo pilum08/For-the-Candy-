@@ -7,8 +7,7 @@
 script = ExtResource("1_level")
 id = 5
 title = "Осада"
-new_thing = "Семь секций, башня выпускает пачку из трёх каждые семь секунд.
-Держись. (Дальше, на этапе 5, здесь будет босс — пока это последняя стена.)"
+new_thing = "Семь секций, а вместо башни — Повар.\nЕго не расстрелять: брось труп в миску, он наклонится — и бей в спину.\nНа последней фазе в миску надо ДВА трупа."
 target_minutes = 7.0
 hints_enabled = false
 pit_sections = 7
@@ -30,3 +29,4 @@ tower_group_interval = 7.0
 tower_max_alive = 10
 spawn_table = ExtResource("2_table")
 has_boss = true
+mount_tint = Color(1, 0.7, 0.68, 1)
