@@ -55,6 +55,14 @@ func _watch() -> void:
 	if _player.get(&"is_dead") == true:
 		_say_once("dead", "Ой. R — ещё разок", _head(), 3.0, true)
 		return
+	# Пока на экране карточка уровня — молчим: два облака разом читаются плохо.
+	var game := get_node_or_null(^"/root/Game")
+	if game != null and bool(game.get(&"intro_active")):
+		return
+	# Обучающий набор — только на уровнях, где он просит его показать (сейчас это 1-й).
+	var data := _level_data()
+	if data != null and not data.hints_enabled:
+		return
 
 	# 1. Движение — сразу после старта.
 	if _since_scene > 1.0:
@@ -131,6 +139,14 @@ func _bubble_alive() -> bool:
 # ============================================================================
 # ЧТЕНИЕ СОСТОЯНИЯ
 # ============================================================================
+## Паспорт текущего уровня (автолоад Game). Нет Game — показываем как раньше.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+
 func _head() -> Vector2:
 	return _player.global_position + Vector2(0.0, -250.0)
 

@@ -58,11 +58,17 @@ var _any_pit_full: bool = false
 
 func _ready() -> void:
 	_apply_balance()   # лимит трупов и задержки из balance/game_balance.tres
+	_apply_level()     # поправки уровня (levels/level_N.tres)
 	_connect_tower()
 	_connect_pits()
 	# R работает всегда, даже когда герой уже умер и сцена ждёт
 	# перезагрузки: повторная попытка должна быть мгновенной (пушка одноразовая, умирать часто).
 	set_process_unhandled_input(true)
+	# Карточка «УРОВЕНЬ N» — один раз на уровень, на смерть не повторяется (см. Game).
+	# Отложенно: в _ready сцена ещё «занята настройкой детей», add_child() из неё падает.
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.call_deferred(&"show_intro_if_needed")
 
 
 ## Победа: печатает «Победа!» ровно один раз. После поражения победа не объявляется.
@@ -72,6 +78,7 @@ func win() -> void:
 	_won = true
 	print("Победа!")
 	level_won.emit()
+	_notify_game_win()
 
 
 ## Поражение: печатает причину, останавливает спавн башни (её метод stop_spawning) и через
@@ -111,6 +118,31 @@ func _restart_now() -> void:
 		return
 	print("[RESTART] R — заново")
 	get_tree().reload_current_scene()
+
+
+## Паспорт текущего уровня из автолоада Game. Нет Game (юнит-тест, отдельная сцена) — null,
+## и узел живёт на своих экспортах.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+## Числа уровня из levels/level_N.tres: запас трупов и шанс распада.
+func _apply_level() -> void:
+	var data := _level_data()
+	if data == null:
+		return
+	corpse_reserve = data.corpse_reserve
+	decay_chance_when_pit_full = data.decay_chance
+
+
+## Сказать кампании (Game), что уровень пройден: она покажет паузу и перейдёт к следующему.
+func _notify_game_win() -> void:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return
+	game.call(&"on_level_won")
 
 
 # ============================================================================

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_level"]
+
+[resource]
+script = ExtResource("1_level")
+id = 5
+title = "Осада"
+new_thing = "Семь секций, башня выпускает пачку из трёх каждые семь секунд.
+Держись. (Дальше, на этапе 5, здесь будет босс — пока это последняя стена.)"
+target_minutes = 7.0
+hints_enabled = false
+pit_sections = 7
+pit_width = 680.0
+corpse_reserve = 1
+decay_chance = 0.5
+enemy_hp_mult = 1.0
+enemy_speed_mult = 1.3
+enemy_damage_mult = 1.0
+wave_count = 5
+wave_first = 8
+wave_step = 1
+wave_interval = 1.2
+wave_pause = 4.0
+first_wave_delay = 2.0
+tower_hp = 1000.0
+tower_group_size = 3
+tower_group_interval = 7.0
+tower_max_alive = 10

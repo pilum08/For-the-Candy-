@@ -95,6 +95,7 @@ var _player: Node = null
 # ЖИЗНЕННЫЙ ЦИКЛ
 # ============================================================================
 func _ready() -> void:
+	_apply_level()   # волны уровня приходят из levels/level_N.tres
 	# Печать хода волн — временная замена попапов: сами попапы подпишем на эти же сигналы.
 	wave_started.connect(_print_wave_started)
 	wave_cleared.connect(_print_wave_cleared)
@@ -102,6 +103,26 @@ func _ready() -> void:
 	# Ввод для тестовой клавиши включаем явно (TODO: убрать вместе с _unhandled_input).
 	# DebugKeys.ENABLED — общий выключатель: при false клавиша F2 не делает ничего.
 	set_process_unhandled_input(DebugKeys.ENABLED and start_on_test_key)
+
+
+## Паспорт текущего уровня из автолоада Game. Нет Game (юнит-тест, отдельная сцена) — null,
+## и узел живёт на своих экспортах.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+## Волны и пауза перед первой — из паспорта уровня. Числа в .tres сцены остаются
+## запасными: нет Game — играем на них.
+func _apply_level() -> void:
+	var data := _level_data()
+	if data == null:
+		return
+	if data.wave_count <= 0:
+		return
+	waves = data.build_waves()
+	first_wave_delay = data.first_wave_delay
 
 
 # ============================================================================

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_level"]
+
+[resource]
+script = ExtResource("1_level")
+id = 1
+title = "Яма и пушка"
+new_thing = "Чтобы свалить башню, нужна пушка. Чтобы дойти до пушки — трупы в яме.
+Учимся: убить моба, взять труп (E), бросить в яму (ЛКМ)."
+target_minutes = 4.0
+hints_enabled = true
+pit_sections = 4
+pit_width = 680.0
+corpse_reserve = 2
+decay_chance = 0.0
+enemy_hp_mult = 1.0
+enemy_speed_mult = 1.0
+enemy_damage_mult = 1.0
+wave_count = 3
+wave_first = 4
+wave_step = 2
+wave_interval = 1.5
+wave_pause = 4.0
+first_wave_delay = 2.0
+tower_hp = 1000.0
+tower_group_size = 2
+tower_group_interval = 10.0
+tower_max_alive = 8

@@ -141,6 +141,26 @@ func _apply_balance() -> void:
 	contact_damage = b.enemy_contact_damage
 	attack_cooldown = b.enemy_attack_cooldown
 	knockback = b.enemy_knockback
+	_apply_level_scaling()
+
+
+## Паспорт текущего уровня из автолоада Game. Нет Game (юнит-тест, отдельная сцена) — null,
+## и узел живёт на своих экспортах.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+## Множители уровня поверх общего баланса: злее/быстрее на поздних уровнях.
+## Считаем ПОСЛЕ _apply_balance, поэтому трогаем уже готовые числа.
+func _apply_level_scaling() -> void:
+	var data := _level_data()
+	if data == null:
+		return
+	max_hp *= data.enemy_hp_mult
+	speed *= data.enemy_speed_mult
+	contact_damage *= data.enemy_damage_mult
 
 
 # ============================================================================

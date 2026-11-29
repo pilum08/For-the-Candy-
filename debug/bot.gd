@@ -60,6 +60,9 @@ var _shot_next: int = 0
 ## (через InputEventKey, чтобы событие дошло до LevelController._unhandled_input).
 var _restart_at: float = -1.0
 var _restart_done: bool = false
+## Тест перехода между уровнями: --win-at=3 — на этой секунде объявить победу.
+var _win_at: float = -1.0
+var _win_done: bool = false
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -78,6 +81,8 @@ func _ready() -> void:
 				_shot_times.append(float(part))
 		if arg.begins_with("--restart-at="):
 			_restart_at = float(arg.get_slice("=", 1))
+		if arg.begins_with("--win-at="):
+			_win_at = float(arg.get_slice("=", 1))
 	set_physics_process(true)
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
@@ -88,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	_tick_taps(delta)
 	_tick_shots(delta)
 	_tick_restart()
+	_tick_win_test()
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -173,6 +179,19 @@ func _tick_restart() -> void:
 	release.physical_keycode = KEY_R
 	release.pressed = false
 	Input.parse_input_event(release)
+
+
+## Тест перехода между уровнями (--win-at=N): объявляем победу, Game должен перевести дальше.
+func _tick_win_test() -> void:
+	if _win_at < 0.0 or _win_done:
+		return
+	if Telemetry._elapsed() < _win_at:
+		return
+	_win_done = true
+	var controller := get_tree().get_first_node_in_group(&"level_controller")
+	if controller != null:
+		print("[TEST] принудительная победа")
+		controller.call(&"win")
 
 
 func _save_shot(index: int) -> void:

@@ -21,6 +21,7 @@ Balance="*res://balance/balance.gd"
 Telemetry="*res://debug/telemetry.gd"
 Bot="*res://debug/bot.gd"
 Hints="*res://ui/hint_director.gd"
+Game="*res://levels/game.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

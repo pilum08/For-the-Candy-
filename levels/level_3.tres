@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_level"]
+
+[resource]
+script = ExtResource("1_level")
+id = 3
+title = "Никакого запаса"
+new_thing = "Шесть секций и всего один труп запаса. Каждый труп — на счету.
+Мобы чуть шустрее: 165 → 182 px/с."
+target_minutes = 5.0
+hints_enabled = false
+pit_sections = 6
+pit_width = 680.0
+corpse_reserve = 1
+decay_chance = 0.25
+enemy_hp_mult = 1.0
+enemy_speed_mult = 1.1
+enemy_damage_mult = 1.0
+wave_count = 4
+wave_first = 6
+wave_step = 1
+wave_interval = 1.5
+wave_pause = 4.0
+first_wave_delay = 2.0
+tower_hp = 1000.0
+tower_group_size = 2
+tower_group_interval = 9.0
+tower_max_alive = 8

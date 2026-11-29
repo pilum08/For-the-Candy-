@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_level"]
+
+[resource]
+script = ExtResource("1_level")
+id = 4
+title = "Они бегут"
+new_thing = "Мобы на четверть быстрее. С трупом в руках ты медленнее их —
+придётся выбирать, когда тащить, а когда драться."
+target_minutes = 6.0
+hints_enabled = false
+pit_sections = 6
+pit_width = 680.0
+corpse_reserve = 1
+decay_chance = 0.35
+enemy_hp_mult = 1.0
+enemy_speed_mult = 1.25
+enemy_damage_mult = 1.0
+wave_count = 5
+wave_first = 7
+wave_step = 1
+wave_interval = 1.3
+wave_pause = 4.0
+first_wave_delay = 2.0
+tower_hp = 1000.0
+tower_group_size = 3
+tower_group_interval = 8.0
+tower_max_alive = 9

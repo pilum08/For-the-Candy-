@@ -94,9 +94,29 @@ var _completed: bool = false
 
 
 func _ready() -> void:
+	_apply_level()   # число секций — до _build_sections, иначе поздно
 	_build_sections()
 	# Начальное состояние шипов: пока секции пусты, дно ямы смертельно.
 	spike_zone.monitoring = true
+
+
+## Паспорт текущего уровня из автолоада Game. Нет Game (юнит-тест, отдельная сцена) — null,
+## и узел живёт на своих экспортах.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+## Размеры ямы из паспорта уровня (levels/level_N.tres): секции и ширина.
+## Зовётся ДО _build_sections: секции создаются по этим числам и потом не пересобираются.
+func _apply_level() -> void:
+	var data := _level_data()
+	if data == null:
+		return
+	section_count = data.pit_sections
+	pit_width = data.pit_width
+	print("[PIT] секций %d, ширина %.0f (уровень %d)" % [section_count, pit_width, data.id])
 
 
 ## Построить секции в ряд. Они создаются в рантайме (не @tool), поэтому в редакторе видно только

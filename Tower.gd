@@ -185,6 +185,7 @@ var _twitch_flip: float = 1.0
 # ============================================================================
 func _ready() -> void:
 	_apply_balance()   # прочность и темп спавна из balance/game_balance.tres
+	_apply_level()     # и поправка конкретного уровня (levels/level_N.tres)
 	_hp = max_hp
 	# Размер считаем в конце кадра: узел Player в main.tscn стоит ПОСЛЕ башни, поэтому в этот
 	# момент Visual героя ещё носит число из сцены — к концу кадра Player._ready уже выставил
@@ -201,6 +202,26 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_tick_twitch(delta)   # рывок от попадания
 	_tick_spawn(delta)    # пачки мобов
+
+
+## Паспорт текущего уровня из автолоада Game. Нет Game (юнит-тест, отдельная сцена) — null,
+## и узел живёт на своих экспортах.
+func _level_data() -> LevelData:
+	var game := get_node_or_null(^"/root/Game")
+	if game == null:
+		return null
+	return game.call(&"current") as LevelData
+
+## Поправки уровня поверх баланса: прочность башни, размер пачки, интервал, потолок живых.
+## Уровень всегда главнее баланса — он и есть «сложность этого уровня».
+func _apply_level() -> void:
+	var data := _level_data()
+	if data == null:
+		return
+	max_hp = data.tower_hp
+	group_size = data.tower_group_size
+	group_interval = data.tower_group_interval
+	max_alive = data.tower_max_alive
 
 
 ## Числа башни из balance/game_balance.tres: прочность, размер пачки, интервал, потолок живых.
