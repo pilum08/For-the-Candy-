@@ -72,6 +72,11 @@ var _boss_step: int = 0
 ## Телепорт героя: --at=X ставит его в эту точку (посмотреть дальнюю часть уровня).
 var _teleport_x: float = 0.0
 var _teleport_done: bool = false
+## Тесты кнопок: удар копьём и пауза.
+var _poke_test: bool = false
+var _poke_done: bool = false
+var _pause_at: float = -1.0
+var _pause_step: int = 0
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -101,6 +106,14 @@ func _ready() -> void:
 			_boss_test = true
 		if arg.begins_with("--at="):
 			_teleport_x = float(arg.get_slice("=", 1))
+		if arg == "--spear":
+			var game := get_node_or_null(^"/root/Game")
+			if game != null:
+				game.set(&"has_spear", true)
+		if arg == "--poke-test":
+			_poke_test = true
+		if arg.begins_with("--pause-at="):
+			_pause_at = float(arg.get_slice("=", 1))
 	set_physics_process(true)
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
@@ -119,6 +132,8 @@ func _physics_process(delta: float) -> void:
 	_tick_spawn_test()
 	_tick_boss_test()
 	_tick_teleport()
+	_tick_poke_test()
+	_tick_pause_test()
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -239,7 +254,7 @@ func _tick_spawn_test() -> void:
 	for i in scenes.size():
 		var mob := (load(scenes[i]) as PackedScene).instantiate() as Node2D
 		get_tree().current_scene.add_child(mob)
-		mob.global_position = player.global_position + Vector2(300.0 + i * 190.0, -200.0)
+		mob.global_position = player.global_position + Vector2(150.0 + i * 130.0, -200.0)
 	print("[TEST] заспавнил тестовых мобов")
 
 
@@ -277,6 +292,55 @@ func _tick_boss_test() -> void:
 		boss.call(&"take_hit", 1.0, Vector2.RIGHT)
 		print("[TEST] удар по боссу, hp=%s" % str(boss.get(&"hp")))
 	_boss_step += 1
+
+
+## Удар копьём: ждём копьё в руках и бьём по ближайшему мобу.
+func _tick_poke_test() -> void:
+	if not _poke_test or _poke_done:
+		return
+	if Telemetry._elapsed() < 3.2:
+		return
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player == null:
+		return
+	var item: Node = player.call(&"carried_item")
+	if item == null or not item.has_method(&"poke"):
+		return
+	_poke_done = true
+	var nearest: Node2D = null
+	var best := INF
+	for e in get_tree().get_nodes_in_group(&"enemies"):
+		if not is_instance_valid(e):
+			continue
+		var d: float = (e as Node2D).global_position.distance_to((player as Node2D).global_position)
+		if d < best:
+			best = d
+			nearest = e
+	print("[TEST] бью копьём: мобов %d, ближайший на %.0f px" % [
+		get_tree().get_nodes_in_group(&"enemies").size(), best])
+	if nearest != null:
+		(player as Node2D).set(&"aim_override", nearest.global_position)
+	item.call(&"poke")
+
+
+## Пауза по Esc: нажать, проверить, отпустить.
+func _tick_pause_test() -> void:
+	if _pause_at < 0.0 or _pause_step >= 2:
+		return
+	if Telemetry._elapsed() < _pause_at + float(_pause_step) * 0.4:
+		return
+	print("[TEST] pause в InputMap: %s" % str(InputMap.has_action(&"pause")))
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_ESCAPE
+	press.pressed = true
+	Input.parse_input_event(press)
+	_pause_step += 1
+	await get_tree().create_timer(0.25).timeout
+	print("[TEST] Esc → paused=%s" % str(get_tree().paused))
+	var release := InputEventKey.new()
+	release.physical_keycode = KEY_ESCAPE
+	release.pressed = false
+	Input.parse_input_event(release)
 
 
 func _save_shot(index: int) -> void:

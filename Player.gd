@@ -517,6 +517,11 @@ func _tick_combat(delta: float) -> void:
 		_shoot_consumed = false   # кнопку отпустили — следующее нажатие снова стреляет
 	if Input.is_action_just_pressed("interact"):
 		_interact()
+	if _carried != null and Input.is_action_just_pressed("spear"):
+		# Пробел — удар копьём (как в прототипе): предмет решает сам, умеет ли он poke().
+		if _carried.has_method(&"poke"):
+			_carried.call(&"poke")
+			return
 	if _carried != null:
 		# Предмет в руках: ЛКМ — его действие (у трупа это бросок, у пушки пока заглушка), а
 		# стрелять в этот момент нельзя (см. can_shoot).

@@ -53,6 +53,14 @@ const ENEMY_LAYER := 2
 ## Множитель скорости ходьбы носильщика, пока копьё в руках (тяжёлое — идёшь медленнее).
 @export_range(0.05, 1.0, 0.05) var carry_speed_mult: float = 0.7
 
+@export_group("Удар древком (пробел)")
+## Урон удара вблизи: 3 валит обычного моба, толстяка (4 HP) приходится бить дважды.
+@export var poke_damage: float = 3.0
+## Дальность удара от носильщика, мировые пиксели.
+@export var poke_reach: float = 210.0
+## Пауза между ударами, с.
+@export var poke_cooldown: float = 0.45
+
 @export_group("Бросок")
 ## Скорость полёта при броске, px/с.
 @export var throw_speed: float = 1500.0
@@ -76,6 +84,8 @@ var _flying: bool = false
 var _fly_timer: float = 0.0
 ## Зона попадания по мобам (создаётся кодом, см. _build_hit_area).
 var _hit_area: Area2D
+## Пауза до следующего удара древком.
+var _poke_left: float = 0.0
 
 
 func _ready() -> void:
@@ -204,6 +214,46 @@ func put_down(at: Vector2, _impulse: Vector2 = Vector2.ZERO) -> void:
 	_apply_size()
 
 
+## ПРОБЕЛ с копьём в руках: УДАР древком. Короткий выпад — бьёт всех мобов перед носильщиком
+## в радиусе poke_reach. Копьё остаётся в руках (в отличие от броска), поэтому это «бесконечное»
+## оружие ближнего боя с паузой. В прототипе эта кнопка была единственным применением копья.
+func poke() -> void:
+	if _carrier == null or _poke_left > 0.0:
+		return
+	_poke_left = poke_cooldown
+	_lunge()
+	var user: Node2D = _carrier as Node2D
+	if user == null:
+		return
+	var direction := Vector2.RIGHT
+	if user.has_method(&"aim_point"):
+		var aim: Vector2 = user.call(&"aim_point")
+		var to_aim := aim - user.global_position
+		if to_aim.length() > 1.0:
+			direction = to_aim.normalized()
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		if not is_instance_valid(enemy):
+			continue
+		var point: Vector2 = (enemy as Node2D).global_position + Vector2(0.0, -60.0)
+		var offset := point - user.global_position
+		if offset.length() > poke_reach:
+			continue
+		if offset.normalized().dot(direction) < 0.2:
+			continue   # моб за спиной — не бьём
+		if enemy.has_method(&"take_hit"):
+			enemy.call(&"take_hit", poke_damage, direction)
+			print("[SPEAR] удар древком по %s" % String(enemy.name))
+
+
+## Выпад: копьё на миг ложится вперёд и возвращается (стоп-моушен, без плавных кривых).
+func _lunge() -> void:
+	if not is_inside_tree():
+		return
+	var tween := create_tween()
+	tween.tween_property(self, "rotation", deg_to_rad(78.0), 0.07)
+	tween.tween_property(self, "rotation", 0.0, 0.13)
+
+
 ## ЛКМ с копьём в руках: БРОСОК по направлению к точке прицела. Копьё уходит из рук, летит
 ## остриём вперёд и валит первого моба (см. _on_hit_body), потом падает и снова доступно.
 func use_action(aim_point: Vector2) -> void:
@@ -246,6 +296,10 @@ func _leave_hands() -> void:
 # ============================================================================
 # ПОЛЁТ
 # ============================================================================
+func _process(delta: float) -> void:
+	_poke_left = maxf(_poke_left - delta, 0.0)
+
+
 func _physics_process(delta: float) -> void:
 	if not _flying:
 		return

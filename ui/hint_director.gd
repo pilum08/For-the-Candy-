@@ -55,6 +55,12 @@ func _watch() -> void:
 	if _player.get(&"is_dead") == true:
 		_say_once("dead", "Ой. R — ещё разок", _head(), 3.0, true)
 		return
+	# Копьё в руках: главное управление из прототипа — удар на пробел. Показываем на любом
+	# уровне, поэтому ДО проверки «обучающий ли это уровень».
+	var held: Node = _player.call(&"carried_item")
+	if held != null and _is_script(held, "Spear.gd"):
+		_say_once("spear", "Пробел — удар копьём", _head(), 5.0)
+
 	# Босс: один раз объясняем, что его нельзя просто расстрелять — его кормят.
 	if get_tree().get_first_node_in_group(&"boss") != null:
 		_say_once("boss_food", "Повар не подставится. Брось труп в миску!", _head(), 5.0)
@@ -77,12 +83,12 @@ func _watch() -> void:
 	# 2. Первый моб: учим стрелять.
 	var enemy := get_tree().get_first_node_in_group(&"enemies") as Node2D
 	if enemy != null and _dist(enemy) < 900.0:
-		_say_once("enemy", "Моб! ЛКМ — кинуть камень", _head(), 4.5)
+		_say_once("enemy", "Моб! ЛКМ — бросок камня", _head(), 4.5)
 
 	# 3. Первый свободный труп: учим подбирать.
 	var corpse := _first_free_corpse()
 	if corpse != null:
-		_say_once("corpse", "Труп не пропадать же! E — взять", corpse.global_position + Vector2(0, -140), 4.5)
+		_say_once("corpse", "Труп не пропадать же! E — подобрать", corpse.global_position + Vector2(0, -140), 4.5)
 
 	# 4. Труп в руках: учим бросать.
 	if carried != null and _is_script(carried, "Corpse.gd"):
