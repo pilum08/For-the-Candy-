@@ -72,6 +72,9 @@ var _boss_step: int = 0
 ## Телепорт героя: --at=X ставит его в эту точку (посмотреть дальнюю часть уровня).
 var _teleport_x: float = 0.0
 var _teleport_done: bool = false
+## --pit-full: сразу закинуть по трупу в каждую пустую секцию (замер финала уровня).
+var _pit_full_test: bool = false
+var _pit_full_done: bool = false
 ## Тесты кнопок: удар копьём и пауза.
 var _poke_test: bool = false
 var _poke_done: bool = false
@@ -84,6 +87,8 @@ var _player: Node2D = null
 ## Текущая сцена: сменилась — отпускаем все клавиши. Ввод переживает перезагрузку уровня,
 ## и зажатый из прошлого уровня "shoot" съедал первое нажатие (just_pressed не срабатывал).
 var _scene_ref: Node = null
+## До какого игрового времени не подбирать трупы (после «бросил, чтобы подраться»).
+var _pickup_blocked_until: float = 0.0
 
 
 func _ready() -> void:
@@ -104,6 +109,8 @@ func _ready() -> void:
 			_spawn_test = true
 		if arg == "--boss-test":
 			_boss_test = true
+		if arg == "--pit-full":
+			_pit_full_test = true
 		if arg.begins_with("--at="):
 			_teleport_x = float(arg.get_slice("=", 1))
 		if arg == "--spear":
@@ -131,6 +138,7 @@ func _physics_process(delta: float) -> void:
 	_tick_win_test()
 	_tick_spawn_test()
 	_tick_boss_test()
+	_tick_pit_full_test()
 	_tick_teleport()
 	_tick_poke_test()
 	_tick_pause_test()
@@ -343,6 +351,30 @@ func _tick_pause_test() -> void:
 	Input.parse_input_event(release)
 
 
+## --pit-full: в каждую ПУСТУЮ секцию падает труп. Дальше бот играет обычным путём:
+## яма полная → пушка → выстрел по башне. Так проверяется финал без фарма.
+func _tick_pit_full_test() -> void:
+	if not _pit_full_test or _pit_full_done:
+		return
+	if Telemetry._elapsed() < 2.0:
+		return
+	_pit_full_done = true
+	var pit := get_tree().get_first_node_in_group(&"pits")
+	if pit == null:
+		return
+	var corpse_scene := load("res://Corpse.tscn") as PackedScene
+	for s in _sections(pit):
+		if not is_instance_valid(s) or int(s.get(&"state")) != 0:
+			continue
+		var width := float(s.get(&"section_width"))
+		var corpse := corpse_scene.instantiate() as Node2D
+		get_tree().current_scene.add_child(corpse)
+		corpse.global_position = Vector2(
+			(s as Node2D).global_position.x + width * 0.5,
+			(s as Node2D).global_position.y - 320.0)
+	print("[TEST] трупы сброшены во все пустые секции")
+
+
 func _save_shot(index: int) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
@@ -410,6 +442,8 @@ func _think() -> void:
 	_player = get_tree().get_first_node_in_group(&"player")
 	if _player == null:
 		return
+	if _player.global_position.y > 34.0:
+		print("[BOT] ПАДАЮ в яму: x=%.0f режим=%s" % [_player.global_position.x, _mode_name(_mode)])
 	if _player.get(&"is_dead") == true:
 		_release_all()
 		return
@@ -418,6 +452,15 @@ func _think() -> void:
 		return
 
 	var carried: Node = _player.call(&"carried_item")
+	# ЖИВУЧЕСТЬ: с трупом в руках нельзя стрелять, а моб догоняет — кладём труп и дерёмся.
+	# Без этого бот умирал ровно на бросании трупа в яму: стоит на месте, ловит два удара.
+	if carried != null and not _is_script(carried, "Spear.gd") and not _is_cannon(carried):
+		var threat := _nearest_enemy()
+		if threat != null and _dist_to(threat) < 240.0:
+			_release(&"shoot")
+			_pickup_blocked_until = Telemetry._elapsed() + 5.0
+			_tap(&"interact")
+			return
 	if carried != null and _is_script(carried, "Spear.gd"):
 		_throw_spear()
 		return
@@ -433,6 +476,12 @@ func _think() -> void:
 	var enemy := _nearest_enemy()
 	var corpse := _nearest_free_corpse(pit)
 
+	# 0) Свободные руки и моб рядом — сначала драка. Иначе бот уходил за пушкой через пол-уровня
+	#    и получал в спину: мобы идут с той же скоростью, что и он с грузом.
+	if enemy != null and _dist_to(enemy) < (900.0 if pit_full else 420.0):
+		_fight(enemy)
+		return
+
 	# 1) Пушка уже взята и лежит где-то? Нет — сначала трупы в яму.
 	if pit_full:
 		var cannon := _find_cannon()
@@ -440,7 +489,8 @@ func _think() -> void:
 		return
 
 	# 2) Есть труп под ногами — тащим в яму (если не прижали враги вплотную).
-	if corpse != null and (enemy == null or _dist_to(enemy) > FIGHT_RANGE * 0.55):
+	if corpse != null and Telemetry._elapsed() >= _pickup_blocked_until \
+			and (enemy == null or _dist_to(enemy) > FIGHT_RANGE * 0.55):
 		_fetch(corpse, Mode.FETCH_CORPSE)
 		return
 
@@ -477,7 +527,12 @@ func _fight(enemy: Node2D) -> void:
 	var px: float = _player.global_position.x
 	var want := ex - px
 	if dist < KEEP_DISTANCE:
-		_move_to_x(px - signf(want) * 120.0, 20.0)
+		var away := px - signf(want) * 120.0
+		# У края ямы отход упирается в предел — отходим в другую сторону, иначе зажимают.
+		var pit: Node = get_tree().get_first_node_in_group(&"pits")
+		if pit != null and not _is_pit_full(pit) and away < _walk_left_limit(pit):
+			away = px + 160.0
+		_move_to_x(away, 20.0)
 	elif dist > KEEP_DISTANCE * 1.8:
 		_move_to_x(ex, 60.0)
 	else:
@@ -522,13 +577,13 @@ func _fetch(item: Node, mode: Mode) -> void:
 func _dump_corpse(corpse: Node) -> void:
 	_set_mode(Mode.DUMP_CORPSE)
 	var pit: Node = get_tree().get_first_node_in_group(&"pits")
-	var section := _nearest_empty_section(pit)
+	var section := _rightmost_empty_section(pit)
 	if section == null:
 		# Яма заполнена, а труп в руках — просто кладём его.
 		_tap(&"interact")
 		return
 	# Встаём НА ЗАПОЛНЕННУЮ секцию рядом с целью: над пустой секцией пола нет, там смерть.
-	var stand_x := _stand_for_section(pit, section)
+	var stand_x := maxf(_stand_for_section(pit, section), _walk_left_limit(pit))
 	if absf(_player.global_position.x - stand_x) > 30.0:
 		_move_to_x(stand_x, 20.0)
 		_release(&"shoot")
@@ -538,7 +593,8 @@ func _dump_corpse(corpse: Node) -> void:
 	# Труп летит по дуге (RigidBody2D, гравитация проекта), поэтому целимся с баллистической
 	# поправкой и заведомо далеко (distance >= throw_full_distance → скорость броска максимальная).
 	var from: Vector2 = corpse.global_position
-	var to: Vector2 = section.global_position + Vector2(0, 10.0)
+	var width := float(section.get(&"section_width"))
+	var to := Vector2(section.global_position.x + width * 0.5, section.global_position.y + 10.0)
 	var dir := _ballistic_dir(from, to, 1200.0, CORPSE_GRAVITY)
 	_aim_at(from + dir * 1200.0)
 	_tap(&"shoot")
@@ -641,31 +697,57 @@ func _is_cannon(node: Node) -> bool:
 
 ## Где встать, чтобы бросить труп в пустую секцию: на соседней ЗАПОЛНЕННОЙ секции
 ## (над пустой пола нет — туда падают). Нет соседей — с края ямы.
+## ВАЖНО: у секции origin — её ЛЕВЫЙ край (Pit ставит их подряд от -pit_width/2), поэтому
+## «центр» считается как x + width/2, а края — x и x + width. Раньше здесь считали x центром
+## и точка «встать» уезжала на полсекции внутрь пустой дырки — бот падал в яму.
 func _stand_for_section(pit: Node, section: Node2D) -> float:
-	var half := float(section.get(&"section_width")) * 0.5
+	var width := float(section.get(&"section_width"))
 	for s in _sections(pit):
 		if not is_instance_valid(s) or s == section:
 			continue
 		if int(s.get(&"state")) == 0:
 			continue   # пустая — не пол
 		var dx: float = s.global_position.x - section.global_position.x
-		if absf(dx) > 2.5 * half or absf(dx) < 0.5 * half:
+		if absf(dx) < 0.5 * width or absf(dx) > 1.5 * width:
 			continue   # не соседняя
-		# Стоим на краю соседки, ближнем к цели (dx — от цели к соседке, идём в обратную сторону).
-		return s.global_position.x - signf(dx) * (half - 35.0)
+		if dx > 0.0:
+			return s.global_position.x + 32.0            # соседка справа — встаём у её левого края
+		return s.global_position.x + width - 32.0        # соседка слева — у её правого края
 	return _pit_right_edge(pit) + DUMP_STAND_OFFSET
 
 
-## Самое левое место, где есть пол: край самой левой заполненной секции (плюс запас),
-## а пока ни одна не заполнена — правый край ямы.
+## Самое левое место, где ЕСТЬ ПОЛ. Считаем от правого края: идём влево, пока секции
+## заполнены, и упираемся в первую ПУСТУЮ. Раньше здесь брался край самой левой заполненной
+## секции — и бот спокойно шёл по пустым дыркам между ними и падал в яму (x=-900, y=93).
 func _walk_left_limit(pit: Node) -> float:
-	var limit := _pit_right_edge(pit) + 40.0
-	for s in _sections(pit):
-		if not is_instance_valid(s) or int(s.get(&"state")) == 0:
+	var sections := _sections(pit)
+	if sections.is_empty():
+		return _pit_right_edge(pit) + 40.0
+	var sorted: Array = sections.duplicate()
+	sorted.sort_custom(func(a, b): return (a as Node2D).global_position.x > (b as Node2D).global_position.x)
+	for s in sorted:
+		if not is_instance_valid(s):
 			continue
-		var half := float(s.get(&"section_width")) * 0.5
-		limit = minf(limit, s.global_position.x - half + 25.0)
-	return limit
+		var width := float(s.get(&"section_width"))
+		if int(s.get(&"state")) == 0:
+			# Пол кончается на ПРАВОМ краю этой пустой секции — дальше не идём.
+			return (s as Node2D).global_position.x + width + 25.0
+	# Все заполнены — можно до левого края самой левой.
+	var leftmost := sorted[sorted.size() - 1] as Node2D
+	return leftmost.global_position.x + 25.0
+
+
+## Самая правая ПУСТАЯ секция: яму заполняем справа налево, чтобы пол всегда был под ногами.
+func _rightmost_empty_section(pit: Node) -> Node2D:
+	var best: Node2D = null
+	for s in _sections(pit):
+		if not is_instance_valid(s):
+			continue
+		if int(s.get(&"state")) != 0:
+			continue
+		if best == null or (s as Node2D).global_position.x > best.global_position.x:
+			best = s
+	return best
 
 
 func _nearest_empty_section(pit: Node) -> Node2D:
@@ -679,7 +761,8 @@ func _nearest_empty_section(pit: Node) -> Node2D:
 			continue
 		if int(s.get(&"state")) != 0:   # PitSection.State.EMPTY == 0
 			continue
-		var d := absf(s.global_position.x - ref_x)
+		var center: float = s.global_position.x + float(s.get(&"section_width")) * 0.5
+		var d := absf(center - ref_x)
 		if d < best_d:
 			best_d = d
 			best = s

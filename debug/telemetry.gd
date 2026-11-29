@@ -27,21 +27,23 @@ signal run_finished(result: String, stats: Dictionary)
 
 const RUNS_DIR := "user://runs"
 
-## Кадр последней проверки «застрял» и позиция героя на тот момент.
-var _last_check_ms: int = 0
+## Игровое время с запуска (сумма delta). Настенные часы не годятся: под --fixed-fps
+## прогон идёт быстрее реального времени, и «5 минут» превращаются в 2 секунды.
+var _game_time: float = 0.0
+var _last_check: float = 0.0
 var _last_x: float = 0.0
-var _still_since_ms: int = 0
-var _stuck_logged_ms: int = 0
+var _still_since: float = 0.0
+var _stuck_logged: float = 0.0
 ## Сцена, к которой привязан текущий забег (перезагрузка = новая сцена).
 var _scene: Node = null
-var _attempt_started_ms: int = 0
+var _attempt_started: float = 0.0
 
 
 func _ready() -> void:
 	_reset_stats()
-	_attempt_started_ms = Time.get_ticks_msec()
+	_attempt_started = 0.0
 	get_tree().node_added.connect(_on_node_added)
-	_last_check_ms = Time.get_ticks_msec()
+	_last_check = 0.0
 	# Первую сцену ловим вручную: node_added по корню сцены уже прошёл до нашей подписки.
 	_hook_scene.call_deferred()
 
@@ -107,7 +109,9 @@ func _hook_scene() -> void:
 
 func _on_player_died(_who: Node) -> void:
 	stats["deaths"] = int(stats["deaths"]) + 1
-	_log("смерть №%d (t=%.1f c)" % [int(stats["deaths"]), _elapsed()])
+	var who := _who as Node2D
+	var where := Vector2.ZERO if who == null else who.global_position
+	_log("смерть №%d (t=%.1f c) на x=%.0f y=%.0f" % [int(stats["deaths"]), _elapsed(), where.x, where.y])
 
 
 func _on_section_filled(_index: int) -> void:
@@ -131,14 +135,15 @@ func _on_level_failed(reason: String) -> void:
 # ============================================================================
 # ТИК: перезагрузки и «застрял»
 # ============================================================================
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_game_time += delta
 	var scene := get_tree().current_scene
 	if scene != null and scene != _scene:
 		_scene = scene
 		stats["reloads"] = int(stats["reloads"]) + 1
 		stats["attempts"] = int(stats["attempts"]) + 1
-		_attempt_started_ms = Time.get_ticks_msec()
-		_still_since_ms = 0
+		_attempt_started = _game_time
+		_still_since = 0.0
 		_log("новая попытка №%d" % int(stats["attempts"]))
 	_watch_stuck()
 
@@ -150,28 +155,28 @@ const STUCK_EPSILON := 40.0
 const STUCK_COOLDOWN_MS := 20000
 
 func _watch_stuck() -> void:
-	var now := Time.get_ticks_msec()
-	if now - _last_check_ms < 1000:
+	var now := _game_time
+	if now - _last_check < 1.0:
 		return
-	_last_check_ms = now
+	_last_check = now
 	var player := get_tree().get_first_node_in_group(&"player") as Node2D
 	if player == null or player.get(&"is_dead") == true:
-		_still_since_ms = 0
+		_still_since = 0.0
 		return
 	var x := player.global_position.x
 	if absf(x - _last_x) > STUCK_EPSILON:
 		_last_x = x
-		_still_since_ms = now
+		_still_since = now
 		return
-	if _still_since_ms == 0:
-		_still_since_ms = now
+	if _still_since <= 0.0:
+		_still_since = now
 		return
-	var still_for := float(now - _still_since_ms) / 1000.0
+	var still_for := now - _still_since
 	if still_for < STUCK_SECONDS:
 		return
-	if now - _stuck_logged_ms < STUCK_COOLDOWN_MS:
+	if now - _stuck_logged < STUCK_COOLDOWN_MS / 1000.0:
 		return
-	_stuck_logged_ms = now
+	_stuck_logged = now
 	var event := {
 		"at_s": snappedf(_elapsed(), 0.1),
 		"x": snappedf(x, 1.0),
@@ -224,9 +229,9 @@ func begin_level(level_id: int, title: String) -> void:
 	(stats["stuck_events"] as Array).clear()
 	stats["level_id"] = level_id
 	stats["level_title"] = title
-	_attempt_started_ms = Time.get_ticks_msec()
-	_still_since_ms = 0
-	_stuck_logged_ms = 0
+	_attempt_started = _game_time
+	_still_since = 0.0
+	_stuck_logged = 0.0
 	_log("уровень %d «%s» — поехали" % [level_id, title])
 
 
@@ -252,11 +257,11 @@ func _write_json() -> void:
 
 
 func _elapsed() -> float:
-	return float(Time.get_ticks_msec()) / 1000.0
+	return _game_time
 
 
 func _attempt_elapsed() -> float:
-	return float(Time.get_ticks_msec() - _attempt_started_ms) / 1000.0
+	return _game_time - _attempt_started
 
 
 func _log(text: String) -> void:

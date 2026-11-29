@@ -44,7 +44,7 @@ extends Resource
 ## Дистанция до цели, на которой бросок набирает максимум, px.
 @export var player_throw_full_distance: float = 500.0
 ## Множитель скорости ходьбы, пока в руках труп (у пушки свой, она задаёт сама).
-@export var player_carry_speed_mult: float = 0.7
+@export var player_carry_speed_mult: float = 0.8
 
 @export_group("Игрок: урон и смерть")
 ## Скорость отскока после попадания, px/с, и сколько он длится, с.
@@ -65,7 +65,7 @@ extends Resource
 ## Урон касанием (до умножения на attack_damage_mult вида).
 @export var enemy_contact_damage: float = 2.0
 ## Пауза между ударами касанием, с.
-@export var enemy_attack_cooldown: float = 1.0
+@export var enemy_attack_cooldown: float = 1.15
 ## Сила отката от попадания камня, px/с.
 @export var enemy_knockback: float = 300.0
 
