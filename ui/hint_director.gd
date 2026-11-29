@@ -55,6 +55,10 @@ func _watch() -> void:
 	if _player.get(&"is_dead") == true:
 		_say_once("dead", "Ой. R — ещё разок", _head(), 3.0, true)
 		return
+	# Босс: один раз объясняем, что его нельзя просто расстрелять — его кормят.
+	if get_tree().get_first_node_in_group(&"boss") != null:
+		_say_once("boss_food", "Повар не подставится. Брось труп в миску!", _head(), 5.0)
+
 	# Пока на экране карточка уровня — молчим: два облака разом читаются плохо.
 	var game := get_node_or_null(^"/root/Game")
 	if game != null and bool(game.get(&"intro_active")):
