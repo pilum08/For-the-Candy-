@@ -17,6 +17,8 @@
 [ext_resource type="PackedScene" uid="uid://cl88vmwdq5s11" path="res://Cannon.tscn" id="15_cannon"]
 [ext_resource type="PackedScene" path="res://ParallaxBackground.tscn" id="16_parallax"]
 [ext_resource type="PackedScene" path="res://HUD.tscn" id="17_hud"]
+[ext_resource type="Texture2D" path="res://Sprites/background/ground_left.png" id="18_gl"]
+[ext_resource type="Texture2D" path="res://Sprites/background/ground_right.png" id="19_gr"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ryguw"]
 size = Vector2(530, 120)
@@ -37,19 +39,17 @@ collision_mask = 0
 position = Vector2(-1735, 0)
 shape = SubResource("RectangleShape2D_ryguw")
 
-[node name="Visual" type="ColorRect" parent="Ground" unique_id=647200290]
-offset_left = -2000.0
-offset_top = -60.0
-offset_right = -1470.0
-offset_bottom = 520.0
-color = Color(0.44, 0.345, 0.26, 1)
+[node name="Visual" type="Sprite2D" parent="Ground" unique_id=647200290]
+position = Vector2(-2000, -60)
+texture = ExtResource("18_gl")
+centered = false
+texture_filter = 1
 
-[node name="VisualRight" type="ColorRect" parent="Ground" unique_id=2061305559]
-offset_left = -790.0
-offset_top = -60.0
-offset_right = 2143.0
-offset_bottom = 520.0
-color = Color(0.44, 0.345, 0.26, 1)
+[node name="VisualRight" type="Sprite2D" parent="Ground" unique_id=2061305559]
+position = Vector2(-790, -60)
+texture = ExtResource("19_gr")
+centered = false
+texture_filter = 1
 
 [node name="ShapeRight" type="CollisionShape2D" parent="Ground" unique_id=86759478]
 position = Vector2(676, 0)
