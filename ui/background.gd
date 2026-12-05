@@ -1,13 +1,42 @@
 extends ParallaxBackground
-## ФОН УРОВНЯ (этап 6): у каждого уровня своё небо и свой оттенок гор.
+## ФОН УРОВНЯ: небо по уровню, руины на горизонте, дым и «ядерные грибы».
 ##
-## Небо — отдельная картинка res://Sprites/background/sky_L<id>.png (пять штук, сгенерированы
-## в том же плоском стиле). Горы — тот же рисунок, что и раньше, но тонированный под уровень
-## (LevelData.mount_tint): так пять фонов выглядят по-разному без пяти наборов параллакса.
+## ПОРЯДОК СЛОЁВ (от дальнего к ближнему) — он же порядок детей, поэтому руины и дым
+## ПЕРЕСТАВЛЯЮТСЯ в начало, а не просто добавляются:
+##   SkyLayer    — небо уровня (у каждого своя картинка sky_L<id>.png);
+##   RuinsLayer  — силуэты разрушенных средневековых зданий (motion 0.08);
+##   SmokeLayer  — дым над руинами (motion 0.12);
+##   MountLayer  — «ядерные грибы» (motion 0.15).
 ##
-## Сцена параллакса живёт внутри main.tscn, поэтому скрипт просто читает текущий уровень.
+## ПО ВЕРТИКАЛИ ВСЕ СЛОИ, КРОМЕ НЕБА, ИДУТ С МИРОМ (motion_scale.y = 1): иначе в высоком окне
+## земля уезжает вниз быстрее фона и грибы/руины отрываются от горизонта.
+
+const RUINS := "res://Sprites/background/ruins.png"
+const SMOKE_PATTERN := "res://Sprites/background/smoke_%d.png"
+const SMOKE_FRAMES := 6
+const RUINS_W := 2048.0
+const RUINS_H := 420.0
+## Руины — дальний слой, поэтому мельче: 0.55 от исходника.
+const RUINS_SCALE := 0.5
+## Насколько низ руин уходит под землю (чтобы не было щели на стыке).
+const RUINS_SINK := 6.0
+
+## Столбы дыма: координаты уже в масштабе руин (x башен * RUINS_SCALE), y — над их верхушками.
+const SMOKE_SPOTS := [
+	Vector2(121.0, -206.0),
+	Vector2(380.0, -176.0),
+	Vector2(682.0, -216.0),
+]
+
 
 func _ready() -> void:
+	_apply_level_sky()
+	_add_ruins()
+	_add_smoke()
+
+
+## Небо и оттенок гор — по паспорту текущего уровня.
+func _apply_level_sky() -> void:
 	var game := get_node_or_null(^"/root/Game")
 	if game == null:
 		return
@@ -23,3 +52,63 @@ func _ready() -> void:
 	var mount := get_node_or_null(^"MountLayer/MountSprite") as Sprite2D
 	if mount != null:
 		mount.modulate = data.mount_tint
+
+
+## Дальний слой: силуэты разрушенных зданий. Уменьшены, стоят на линии земли, низ в грунте.
+func _add_ruins() -> void:
+	if not ResourceLoader.exists(RUINS):
+		return
+	var layer := ParallaxLayer.new()
+	layer.name = "RuinsLayer"
+	var w := RUINS_W * RUINS_SCALE
+	var h := RUINS_H * RUINS_SCALE
+	layer.motion_scale = Vector2(0.08, 1.0)
+	layer.motion_mirroring = Vector2(w, 0.0)
+	add_child(layer)
+	move_child(layer, 1)   # сразу после неба: грибы должны быть ПЕРЕД руинами
+
+	var sprite := Sprite2D.new()
+	sprite.name = "Ruins"
+	sprite.texture = load(RUINS)
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.scale = Vector2(RUINS_SCALE, RUINS_SCALE)
+	sprite.position = Vector2(0.0, RUINS_SINK - h)
+	sprite.z_index = -7   # глубже грибов (-5), но ближе неба (-10)
+	layer.add_child(sprite)
+
+
+## Дым: три столба, у каждого свой темп — кадры не совпадают и фон «дышит».
+func _add_smoke() -> void:
+	var frames := SpriteFrames.new()
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
+	frames.add_animation(&"smoke")
+	frames.set_animation_speed(&"smoke", 7.0)
+	frames.set_animation_loop(&"smoke", true)
+	for i in SMOKE_FRAMES:
+		var path := SMOKE_PATTERN % i
+		if not ResourceLoader.exists(path):
+			return
+		frames.add_frame(&"smoke", load(path))
+
+	var layer := ParallaxLayer.new()
+	layer.name = "SmokeLayer"
+	layer.motion_scale = Vector2(0.12, 1.0)
+	layer.motion_mirroring = Vector2(RUINS_W * RUINS_SCALE, 0.0)
+	add_child(layer)
+	move_child(layer, 2)   # между руинами и грибами
+
+	for i in SMOKE_SPOTS.size():
+		var smoke := AnimatedSprite2D.new()
+		smoke.name = "Smoke%d" % i
+		smoke.sprite_frames = frames
+		smoke.animation = &"smoke"
+		smoke.centered = true
+		smoke.scale = Vector2(1.7, 1.7)
+		smoke.z_index = -6   # между руинами и грибами
+		smoke.position = SMOKE_SPOTS[i]
+		smoke.speed_scale = 0.75 + float(i) * 0.22
+		smoke.frame = i * 2   # чтобы столбы не мигали в такт
+		layer.add_child(smoke)
+		smoke.play(&"smoke")

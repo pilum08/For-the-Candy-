@@ -1,33 +1,28 @@
 extends Node
-## ЗЕМЛЯ НА ПЕРВОМ ПЛАНЕ (этап 6, доп. правка).
+## ЗЕМЛЯ НА ПЕРВОМ ПЛАНЕ — вариант 2: быстрый слой с маской под яму.
 ##
-## Что это: полоса земли с травой и камешками, которая едет ПОВЕРХ мира и БЫСТРЕЕ его —
-## классический передний план. Она даёт глубину и закрывает нижнюю кромку экрана.
+## Что это: полоса травы и земли, которая едет ПОВЕРХ мира и БЫСТРЕЕ его (motion_scale.x = 1.35),
+## поэтому кажется ближе к камере. По вертикали слой идёт вместе с миром (motion_scale.y = 1),
+## иначе трава отрывается от линии земли.
 ##
-## Как сделано: ParallaxBackground в слое 0 (мир тоже 0, но слой рисуется последним), внутри
-## ParallaxLayer с motion_scale = (1.35, 0): по X смещение в 1.35 раза больше камеры, по Y слой
-## стоит на экране. motion_mirroring повторяет картинку вбок — стыка нет.
-##
-## ДВА БАГА, КОТОРЫЕ ЗДЕСЬ ПОЧИНЕНЫ:
-##   1) полоса была привязана к фиксированной высоте 648 — в окне выше базового уезжала на
-##      середину и закрывала героя с головой;
-##   2) полоса закрывала ЯМУ, которую игрок обязан видеть (она ведь тоже ниже линии земли).
-## Поэтому верх полосы считается от камеры: он всегда НИЖЕ дна ямы, а не «где-то на экране».
+## ГЛАВНОЕ: слой проходит и над ямой — а яму игрок обязан видеть. Поэтому у материала шейдер
+## ui/foreground_mask.gdshader, которому каждый кадр передаются ЭКРАННЫЕ координаты ямы; там,
+## где яма, полоса вырезается с мягкими краями.
 ##
 ## ГДЕ ЖИВЁТ: LevelController создаёт этот узел на старте уровня (main.tscn не трогаем).
 
 const STRIP := "res://Sprites/background/foreground.png"
+const MASK_SHADER := "res://ui/foreground_mask.gdshader"
 const STRIP_W := 2048.0
-## Высота картинки полосы, px (Sprites/background/foreground.png = 2048x250).
-const STRIP_H := 250.0
-## Насколько быстрее мира едет передний план (1.0 — как мир, 1.35 — заметно ближе).
+## Насколько быстрее мира едет передний план.
 const SPEED := 1.35
-## Мировая Y, ниже которой полосе можно начинаться: дно ямы + запас (яма 110 глубиной).
-const SAFE_WORLD_Y := 126.0
-## Запас снизу, чтобы не было щели при ресайзе.
-const BOTTOM_OVERLAP := 30.0
+## Линия травы в картинке полосы (сверху 46 px прозрачные).
+const GRASS_LINE := 46.0
 
 var _sprite: Sprite2D
+var _material: ShaderMaterial
+var _pit_half: float = 0.0
+var _pit_x: float = 0.0
 
 
 func _ready() -> void:
@@ -38,34 +33,40 @@ func _ready() -> void:
 
 	var layer := ParallaxLayer.new()
 	layer.name = "FrontLayer"
-	layer.motion_scale = Vector2(SPEED, 0.0)
+	# По X быстрее мира, по Y — как мир: трава стоит на линии земли.
+	layer.motion_scale = Vector2(SPEED, 1.0)
 	layer.motion_mirroring = Vector2(STRIP_W, 0.0)
 	bg.add_child(layer)
 
 	_sprite = Sprite2D.new()
-	_sprite.name = "Ground"
+	_sprite.name = "Grass"
 	_sprite.texture = load(STRIP)
 	_sprite.centered = false
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Ставим так, чтобы линия травы (46 px от верха картинки) легла на мировую y = 0.
+	_sprite.position = Vector2(0.0, -GRASS_LINE)
+	_material = ShaderMaterial.new()
+	_material.shader = load(MASK_SHADER)
+	_sprite.material = _material
 	layer.add_child(_sprite)
-
-	_update_y()
-	get_viewport().size_changed.connect(_update_y)
 
 
 func _process(_delta: float) -> void:
-	_update_y()
+	_update_mask()
 
 
-## Верх полосы = экранная Y точки «дно ямы» (но не выше, чем нужно, чтобы закрыть низ экрана).
-func _update_y() -> void:
-	if _sprite == null:
+## Передать шейдеру, где на экране яма. Яма одна (группа "pits"), её ширина — pit_width.
+func _update_mask() -> void:
+	if _material == null:
 		return
-	var viewport := get_viewport()
-	if viewport == null:
+	var pit := get_tree().get_first_node_in_group(&"pits") as Node2D
+	if pit == null:
+		_material.set_shader_parameter("pit_left", -10000.0)
+		_material.set_shader_parameter("pit_right", -10000.0)
 		return
-	var height := viewport.get_visible_rect().size.y
-	# Где на экране находится мировая точка ниже дна ямы.
-	var screen_point: Vector2 = viewport.get_canvas_transform() * Vector2(0.0, SAFE_WORLD_Y)
-	var by_bottom := height - STRIP_H + BOTTOM_OVERLAP
-	_sprite.position.y = maxf(screen_point.y, by_bottom)
+	var half := float(pit.get(&"pit_width")) * 0.5
+	var xform := get_viewport().get_canvas_transform()
+	var left: float = (xform * (pit.global_position + Vector2(-half, 0.0))).x
+	var right: float = (xform * (pit.global_position + Vector2(half, 0.0))).x
+	_material.set_shader_parameter("pit_left", left)
+	_material.set_shader_parameter("pit_right", right)
