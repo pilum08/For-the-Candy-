@@ -64,6 +64,14 @@ const GROUND_Y := 0.0
 ## Пауза между ударами, с.
 @export var poke_cooldown: float = 0.45
 
+@export_group("Прицел в руках")
+## Насколько можно отклонить копьё НАЗАД за вертикаль (градусы).
+@export_range(0.0, 90.0, 1.0) var aim_up_limit_deg := 18.0
+## Насколько можно увести вперёд от горизонтали (градусы): 0 — ровно горизонтально.
+@export_range(0.0, 45.0, 1.0) var aim_forward_extra_deg := 14.0
+## Скорость доворота за курсором, градусы в секунду (0 — мгновенно, как у пушки).
+@export_range(0.0, 3000.0, 10.0) var aim_speed_deg: float = 900.0
+
 @export_group("Бросок")
 ## Скорость полёта при броске, px/с.
 @export var throw_speed: float = 1500.0
@@ -305,27 +313,43 @@ func _leave_hands() -> void:
 # ============================================================================
 func _process(delta: float) -> void:
 	_poke_left = maxf(_poke_left - delta, 0.0)
-	_aim_at_mouse()
+	_aim_at_mouse(delta)
 
 
-## ПРИЦЕЛИВАНИЕ В РУКАХ: острие смотрит на курсор, как турель.
-## Угол считаем в системе родителя (гнезда в руках): оно лежит внутри Visual героя и может
-## быть отражено по X (герой смотрит влево), поэтому мировое направление переводим в
-## локальное — иначе копьё встаёт «вверх ногами». Пока идёт выпад древком (poke), не
-## вмешиваемся: там угол ведёт анимация.
-func _aim_at_mouse() -> void:
+## ПРИЦЕЛИВАНИЕ В РУКАХ — тем же приёмом, что у пушки (Cannon._update_aim).
+## Угол считаем в ЛОКАЛЬНЫХ осях носильщика: зеркало героя живёт в scale.x его Visual,
+## поэтому знак x берём у глобального масштаба самого копья — так же переводит курсор
+## пушка. Дуга ОГРАНИЧЕНА: копьё всегда остаётся поднятым в руке и не ложится остриём
+## в землю (именно из-за этого казалось, что оно лежит у ног). Пока идёт выпад древком,
+## угол ведёт анимация — не вмешиваемся.
+func _aim_at_mouse(delta: float) -> void:
 	if _carrier == null or not is_instance_valid(_carrier) or _flying:
 		return
 	if _poke_left > poke_cooldown - 0.25:
 		return   # идёт выпад: угол ведёт _lunge()
-	var parent := get_parent() as Node2D
-	if parent == null:
+	var aim := get_global_mouse_position() - global_position
+	if aim.length_squared() < 16.0:
 		return
-	var dir := get_global_mouse_position() - global_position
-	if dir.length_squared() < 16.0:
-		return
-	var local := parent.global_transform.basis_xform_inv(dir)
-	rotation = local.angle() + PI * 0.5
+	var facing := signf(visual.global_scale.x)
+	if is_zero_approx(facing):
+		facing = 1.0
+	var local_dir := Vector2(aim.x * facing, aim.y)
+	# Угол нормализуем в (-180°, 180°]: angle() для «влево» даёт +180°, и без этого
+	# clamp уводил копьё не в ту сторону.
+	var raw := wrapf(local_dir.angle() + PI * 0.5, -PI, PI)
+	var up := deg_to_rad(aim_up_limit_deg)
+	var forward := PI * 0.5 + deg_to_rad(aim_forward_extra_deg)
+	# Зеркало героя меняет знак дуги: при взгляде влево «вперёд» — это отрицательный угол.
+	var lo := -up
+	var hi := forward
+	if facing < 0.0:
+		lo = -forward
+		hi = up
+	var target := clampf(raw, lo, hi)
+	if aim_speed_deg <= 0.0:
+		rotation = target
+	else:
+		rotation = move_toward(rotation, target, deg_to_rad(aim_speed_deg) * delta)
 
 
 func _physics_process(delta: float) -> void:
