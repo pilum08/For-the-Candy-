@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Спасти Конфеточку!"
+config/name="ЗА КОНФЕТОЧКУ!"
 run/main_scene="res://Menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -25,6 +25,7 @@ Game="*res://levels/game.gd"
 Pause="*res://ui/pause_menu.gd"
 Sfx="*res://audio/sfx.gd"
 Music="*res://audio/music.gd"
+Settings="*res://audio/settings.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

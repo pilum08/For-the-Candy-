@@ -39,7 +39,7 @@ func _build() -> void:
 	column.add_child(face)
 
 	var title := Label.new()
-	title.text = "СПАСТИ КОНФЕТОЧКУ!"
+	title.text = "ЗА КОНФЕТОЧКУ!"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35, 1.0))
@@ -67,6 +67,8 @@ func _build() -> void:
 	else:
 		_add_button(column, "ИГРАТЬ", func() -> void: _start(0))
 
+	_add_mute_button(column)
+
 	if not OS.has_feature("web"):
 		_add_button(column, "ВЫХОД", func() -> void: get_tree().quit())
 
@@ -87,6 +89,14 @@ func _start(from_level: int) -> void:
 
 
 func _add_button(parent: Node, text: String, action: Callable) -> void:
+	var button := _make_button(text)
+	button.pressed.connect(func() -> void: Sfx.play(&"click"))
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+
+## Кнопка в стиле меню (белая клякса с чёрным контуром), без действия — его вешают снаружи.
+func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(500, 54)
@@ -99,9 +109,7 @@ func _add_button(parent: Node, text: String, action: Callable) -> void:
 	button.add_theme_stylebox_override("hover", _style(Color(1.0, 0.94, 0.72, 1.0)))
 	button.add_theme_stylebox_override("pressed", _style(Color(0.92, 0.88, 0.78, 1.0)))
 	button.add_theme_stylebox_override("focus", _style(Color(1, 1, 1, 1)))
-	button.pressed.connect(func() -> void: Sfx.play(&"click"))
-	button.pressed.connect(action)
-	parent.add_child(button)
+	return button
 
 
 func _style(color: Color) -> StyleBoxFlat:
@@ -114,3 +122,40 @@ func _style(color: Color) -> StyleBoxFlat:
 	style.corner_radius_bottom_left = 18
 	style.corner_radius_bottom_right = 22
 	return style
+
+
+## КНОПКА ЗВУКА. Надпись всегда показывает ТЕКУЩЕЕ состояние («ЗВУК: ВКЛ» / «ЗВУК: ВЫКЛ»),
+## само переключение делает автолоад Settings (он же глушит шину Master и пишет settings.cfg).
+## Клик играем ПОСЛЕ переключения: когда звук включают, щелчок уже слышно.
+## Подписка — на МЕТОД сцены, а не на лямбду: при смене сцены Godot сам отключит сигнал и не
+## будет держать ссылку на уже удалённую кнопку.
+var _mute_button: Button = null
+
+
+func _add_mute_button(parent: Node) -> void:
+	_mute_button = _make_button("ЗВУК: ВКЛ")
+	_sync_mute_button()
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings != null:
+		settings.connect(&"mute_changed", _on_mute_changed)
+	_mute_button.pressed.connect(_on_mute_pressed)
+	parent.add_child(_mute_button)
+
+
+func _on_mute_pressed() -> void:
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings != null:
+		settings.call(&"toggle")
+	_sync_mute_button()
+	Sfx.play(&"click")
+
+
+func _on_mute_changed(_muted: bool) -> void:
+	_sync_mute_button()
+
+
+func _sync_mute_button() -> void:
+	if _mute_button == null or not is_instance_valid(_mute_button):
+		return
+	var settings := get_node_or_null(^"/root/Settings")
+	_mute_button.text = String(settings.call(&"mute_button_text")) if settings != null else "ЗВУК: ВКЛ"

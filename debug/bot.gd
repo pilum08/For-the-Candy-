@@ -85,6 +85,8 @@ var _pause_step: int = 0
 ## --spear: выдать копьё в руки (делается на первом кадре, а не в _ready:
 ## Game грузит прогресс позже, чем Bot._ready, и обнулял флаг).
 var _want_spear: bool = false
+## --mute-toggle: на этой секунде переключить звук (проверка settings.cfg).
+var _mute_at: float = -1.0
 var _throw_spear_at: float = -1.0
 var _throw_spear_left: float = 0.0
 
@@ -123,6 +125,8 @@ func _ready() -> void:
 			_teleport_x = float(arg.get_slice("=", 1))
 		if arg == "--spear":
 			_want_spear = true
+		if arg.begins_with("--mute-toggle="):
+			_mute_at = float(arg.get_slice("=", 1))
 		if arg == "--poke-test":
 			_poke_test = true
 		if arg.begins_with("--throw-spear="):
@@ -130,6 +134,10 @@ func _ready() -> void:
 		if arg.begins_with("--pause-at="):
 			_pause_at = float(arg.get_slice("=", 1))
 	set_physics_process(true)
+	# Скриншоты должны сниматься и на паузе (--shot вместе с --pause-at):
+	# иначе таймер снимков замирает вместе с деревом.
+	if not _shot_times.is_empty():
+		process_mode = Node.PROCESS_MODE_ALWAYS
 	if enabled:
 		print("[BOT] автоплей включён (аргумент --bot), лимит %.0f c" % max_run_seconds)
 		Telemetry.run_finished.connect(_on_run_finished)
@@ -151,6 +159,7 @@ func _physics_process(delta: float) -> void:
 	_tick_poke_test()
 	_tick_pause_test()
 	_tick_want_spear()
+	_tick_mute()
 	_tick_throw_spear(delta)
 	if not enabled:
 		return
@@ -365,6 +374,19 @@ func _tick_want_spear() -> void:
 		(spear as Node2D).global_position = (player as Node2D).global_position
 	var taken: bool = bool(player.call(&"take_item", spear))
 	print("[TEST] копьё выдано: %s" % taken)
+
+
+## Переключить звук на заданной секунде (проверка настроек, см. --mute-toggle=N).
+func _tick_mute() -> void:
+	if _mute_at < 0.0 or Telemetry._elapsed() < _mute_at:
+		return
+	_mute_at = -1.0
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings == null:
+		print("[TEST] автолоада Settings нет")
+		return
+	settings.call(&"toggle")
+	print("[TEST] звук переключён, теперь %s" % ("ВЫКЛ" if bool(settings.get(&"is_muted")) else "ВКЛ"))
 
 
 func _tick_throw_spear(delta: float) -> void:

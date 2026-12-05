@@ -68,6 +68,7 @@ func _build() -> void:
 	spacer.custom_minimum_size = Vector2(0, 8)
 	column.add_child(spacer)
 
+	_add_mute_button(column)
 	_add_button(column, "В МЕНЮ", _to_menu)
 	_add_button(column, "ЗАНОВО (R)", _restart)
 
@@ -80,6 +81,14 @@ func _build() -> void:
 
 
 func _add_button(parent: Node, text: String, action: Callable) -> void:
+	var button := _make_button(text)
+	button.pressed.connect(func() -> void: Sfx.play(&"click"))
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+
+## Кнопка в стиле игры: белая клякса с толстым чёрным контуром (StyleBoxFlat).
+func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(320, 52)
@@ -96,9 +105,41 @@ func _add_button(parent: Node, text: String, action: Callable) -> void:
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("hover", style)
 	button.add_theme_stylebox_override("pressed", style)
-	button.pressed.connect(func() -> void: Sfx.play(&"click"))
-	button.pressed.connect(action)
-	parent.add_child(button)
+	return button
+
+
+## КНОПКА ЗВУКА — та же, что в главном меню: надпись показывает ТЕКУЩЕЕ состояние,
+## переключение делает автолоад Settings (глушит шину Master и пишет user://settings.cfg).
+var _mute_button: Button = null
+
+
+func _add_mute_button(parent: Node) -> void:
+	_mute_button = _make_button("ЗВУК: ВКЛ")
+	_sync_mute_button()
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings != null:
+		settings.connect(&"mute_changed", _on_mute_changed)
+	_mute_button.pressed.connect(_on_mute_pressed)
+	parent.add_child(_mute_button)
+
+
+func _on_mute_pressed() -> void:
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings != null:
+		settings.call(&"toggle")
+	_sync_mute_button()
+	Sfx.play(&"click")
+
+
+func _on_mute_changed(_muted: bool) -> void:
+	_sync_mute_button()
+
+
+func _sync_mute_button() -> void:
+	if _mute_button == null or not is_instance_valid(_mute_button):
+		return
+	var settings := get_node_or_null(^"/root/Settings")
+	_mute_button.text = String(settings.call(&"mute_button_text")) if settings != null else "ЗВУК: ВКЛ"
 
 
 func _unhandled_input(event: InputEvent) -> void:
