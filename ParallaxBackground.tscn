@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://ui/background.gd" id="3_bg"]
 
 [node name="ParallaxBackground" type="ParallaxBackground"]
+# Слой -100: фон рисуется строго ДО мира (земля, яма, герой) — перекрыть его не может.
+layer = -100
 script = ExtResource("3_bg")
 
 [node name="SkyLayer" type="ParallaxLayer" parent="."]
@@ -19,7 +21,8 @@ centered = false
 [node name="MountLayer" type="ParallaxLayer" parent="."]
 # По вертикали 1.0: грибы стоят в мире и не отрываются от земли при любом размере окна.
 motion_scale = Vector2(0.15, 1)
-motion_mirroring = Vector2(1000, 0)
+# Ширина картинки гор 2000 px: зацикливаем ровно на неё (было 1000 — горы наезжали сами на себя).
+motion_mirroring = Vector2(2000, 0)
 
 [node name="MountSprite" type="Sprite2D" parent="MountLayer"]
 position = Vector2(0, -348)

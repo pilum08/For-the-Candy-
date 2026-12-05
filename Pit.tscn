@@ -70,29 +70,9 @@ stretch_mode = 1
 [node name="Visual" type="Sprite2D" parent="." unique_id=701815931]
 z_index = -1
 texture_filter = 1
-position = Vector2(-1.8607966, 95)
+position = Vector2(-1.8607966, 115)
 scale = Vector2(0.80450356, 0.77892)
 texture = ExtResource("3_pitart")
 offset = Vector2(13.5, -79.97)
-
-[node name="WallL" type="TextureRect" parent="." unique_id=1793713089]
-z_index = -2
-offset_left = -340.0
-offset_top = 0.0
-offset_right = -316.0
-offset_bottom = 100.0
-texture = SubResource("GradientTexture2D_wall")
-expand_mode = 1
-stretch_mode = 1
-
-[node name="WallR" type="TextureRect" parent="." unique_id=1796821507]
-z_index = -2
-offset_left = 316.0
-offset_top = 0.0
-offset_right = 340.0
-offset_bottom = 100.0
-texture = SubResource("GradientTexture2D_wall")
-expand_mode = 1
-stretch_mode = 1
 
 [node name="Sections" type="Node2D" parent="." unique_id=1997055973]
