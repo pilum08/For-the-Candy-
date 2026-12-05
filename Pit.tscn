@@ -29,6 +29,14 @@ script = ExtResource("2_spikes")
 [node name="Shape" type="CollisionShape2D" parent="SpikeZone" unique_id=2082904809]
 shape = SubResource("RectangleShape2D_pit_spikes")
 
+[node name="Hole" type="ColorRect" parent="." unique_id=701815900]
+z_index = -2
+offset_left = -340.0
+offset_top = 0.0
+offset_right = 340.0
+offset_bottom = 900.0
+color = Color(0.09, 0.07, 0.1, 1)
+
 [node name="Visual" type="Sprite2D" parent="." unique_id=701815931]
 z_index = -1
 texture_filter = 1
