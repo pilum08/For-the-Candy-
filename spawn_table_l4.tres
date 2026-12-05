@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SpawnTable" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="SpawnTable" load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://SpawnTable.gd" id="1_table"]
 [ext_resource type="Script" path="res://SpawnEntry.gd" id="2_entry"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://Enemy_spitter.tscn" id="s2"]
 [ext_resource type="PackedScene" path="res://Enemy_tank.tscn" id="s3"]
 [ext_resource type="PackedScene" path="res://Enemy_knife.tscn" id="s4"]
+[ext_resource type="PackedScene" path="res://Enemy_ranged.tscn" id="s5"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("2_entry")
@@ -33,6 +34,11 @@ script = ExtResource("2_entry")
 mob_scene = ExtResource("s4")
 weight = 1.0
 
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("2_entry")
+mob_scene = ExtResource("s5")
+weight = 2.5
+
 [resource]
 script = ExtResource("1_table")
-entries = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4")]
+entries = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5")]

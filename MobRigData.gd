@@ -81,6 +81,9 @@ extends Resource
 @export_file("*.png") var face_damage: String = ""
 ## Лицо удара (часть Face) — показывается на время замаха (см. MobVisual.set_attack_face).
 @export_file("*.png") var face_attack: String = ""
+## Мёртвое лицо для разлёта частей (MobDeathBurst). Пусто — возьмётся лицо урона этого вида,
+## чтобы обломки не отличались по цвету от живого моба.
+@export_file("*.png") var face_dead: String = ""
 
 @export_group("Труп")
 ## Картинка трупа для Corpse.tscn. Пусто — труп рисует картинку из своей сцены.

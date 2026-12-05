@@ -258,7 +258,7 @@ func _tick_spawn_test() -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node2D
 	if player == null:
 		return
-	var scenes := ["res://Enemy_jumper.tscn", "res://Enemy_spitter.tscn", "res://Enemy_tank.tscn"]
+	var scenes := ["res://Enemy_jumper.tscn", "res://Enemy_spitter.tscn", "res://Enemy_tank.tscn", "res://Enemy_ranged.tscn"]
 	for i in scenes.size():
 		var mob := (load(scenes[i]) as PackedScene).instantiate() as Node2D
 		get_tree().current_scene.add_child(mob)

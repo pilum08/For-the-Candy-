@@ -46,6 +46,10 @@ const DEAD_FACE: Texture2D = preload("res://Sprites/enemy/enemy_dead_face.png")
 ## Случайный разброс направления, градусы (в обе стороны от радиали).
 @export var spread_deg: float = 30.0
 
+## Лицо, которое вклеится в головной обломок. По умолчанию — общее жёлтое; burst()
+## подменяет его лицом вида (face_dead / face_damage), чтобы цвет совпадал с живым мобом.
+var _dead_face: Texture2D = DEAD_FACE
+
 @export_group("Слои обломков")
 ## Слой обломков: слой 7 «обломки» (значение 64) — как у Debris.tscn.
 @export var debris_layer: int = 64
@@ -63,6 +67,7 @@ func burst(rig: MobRigData, world_pos: Vector2, art_scale: float, facing: int) -
 		return made
 	var s := maxf(art_scale, 0.01)
 	var mirror := 1.0 if facing == ART_LOOK else -1.0
+	_dead_face = _face_for(rig)
 
 	# Мировой сустав каждой части: attach_pos вдоль цепочки родителей (как MobVisual), с масштабом
 	# арта и зеркалом куклы. Родитель обязан стоять выше в списке — как в паспорте.
@@ -131,6 +136,19 @@ func burst(rig: MobRigData, world_pos: Vector2, art_scale: float, facing: int) -
 # ============================================================================
 # ВНУТРЕННЕЕ
 # ============================================================================
+## Лицо для обломка головы: своё мёртвое → своё лицо урона → общее жёлтое.
+func _face_for(rig: MobRigData) -> Texture2D:
+	if rig != null:
+		for path: String in [rig.face_dead, rig.face_damage]:
+			if not path.is_empty() and ResourceLoader.exists(path):
+				var tex := load(path) as Texture2D
+				if tex != null:
+					return tex
+	return DEAD_FACE
+
+# ============================================================================
+# ВНУТРЕННЕЕ
+# ============================================================================
 ## Один обломок части: тело в суставе части, спрайт как в MobVisual (offset = -pivot_px, масштаб
 ## с зеркалом), коллизия по картинке и уведомитель «ушёл за экран».
 func _spawn_one(job: Dictionary, mirror: float) -> RigidBody2D:
@@ -165,7 +183,7 @@ func _spawn_one(job: Dictionary, mirror: float) -> RigidBody2D:
 		var face := Sprite2D.new()
 		face.name = FACE_PART
 		sprite.add_child(face)
-		face.texture = DEAD_FACE
+		face.texture = _dead_face
 		face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		face.centered = false
 		face.offset = -(face_part.get("pivot_px", Vector2.ZERO) as Vector2)
