@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спасти Конфеточку! — презентация</title>
+<style>
+  :root {
+    --bg-1: #17102a;
+    --bg-2: #241a3d;
+    --card: #2b2246;
+    --card-2: #332a52;
+    --ink: #0b0810;
+    --text: #f4eefc;
+    --dim: #c9bfe0;
+    --yellow: #ffd447;
+    --yellow-2: #ffb02e;
+    --pink: #ff5fd2;
+    --mint: #8ff0c8;
+    --line: #000;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    padding: 10px;
+    color: var(--text);
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    font-size: 12.4px;
+    line-height: 1.3;
+    background:
+      radial-gradient(1100px 520px at 12% -10%, #3b2a63 0%, transparent 60%),
+      radial-gradient(900px 460px at 92% 8%, #2b1b4a 0%, transparent 58%),
+      linear-gradient(160deg, var(--bg-2) 0%, var(--bg-1) 55%, #120c1f 100%);
+    background-attachment: fixed;
+  }
+
+  .page {
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: calc(100vh - 20px);
+  }
+
+  /* ---------- ШАПКА ---------- */
+  header.hero {
+    display: grid;
+    grid-template-columns: 66px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 14px;
+    border: 3px solid var(--line);
+    border-radius: 16px;
+    background: linear-gradient(180deg, #3a2d5e, #241a3d);
+    box-shadow: 0 6px 0 var(--line), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+
+  .hero-face {
+    width: 66px;
+    height: 66px;
+    object-fit: contain;
+    filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, .55));
+    image-rendering: pixelated;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 27px;
+    line-height: 1;
+    letter-spacing: .4px;
+    color: var(--yellow);
+    text-shadow: 3px 3px 0 #000, 0 0 22px rgba(255, 212, 71, .28);
+  }
+
+  .sub {
+    margin: 2px 0 4px;
+    font-size: 12.5px;
+    color: var(--dim);
+    font-style: italic;
+  }
+
+  .meta {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .meta li {
+    padding: 2px 8px;
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    background: #4a3a73;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .meta b { color: var(--yellow); font-weight: 700; }
+
+  .play {
+    display: inline-block;
+    padding: 10px 16px;
+    border: 3px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffe066, var(--yellow-2));
+    color: #221600;
+    font-weight: 800;
+    font-size: 14.5px;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 4px 0 var(--line);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+
+  .play:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--line); }
+  .play:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--line); }
+
+  /* ---------- СЕТКА ---------- */
+  main.grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .col { display: flex; flex-direction: column; gap: 8px; }
+
+  .card {
+    padding: 8px 11px;
+    border: 3px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, var(--card-2), var(--card));
+    box-shadow: 0 5px 0 var(--line);
+  }
+
+  .card h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    letter-spacing: .3px;
+    color: var(--yellow);
+    text-transform: uppercase;
+  }
+
+  .card h2 .num {
+    display: inline-block;
+    min-width: 20px;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: var(--pink);
+    color: #20060f;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .card p { margin: 0 0 6px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  .lead { color: #fff; }
+
+  ul.clean { margin: 0; padding: 0 0 0 16px; }
+  ul.clean li { margin: 0 0 5px; }
+  ul.clean li::marker { color: var(--yellow); }
+  ul.clean b { color: var(--mint); }
+
+  .tag {
+    display: inline-block;
+    margin: 0 4px 4px 0;
+    padding: 2px 8px;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: #1f1734;
+    font-size: 11px;
+    color: var(--dim);
+  }
+
+  /* ---------- СКРИНШОТЫ ---------- */
+  .shots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .shot {
+    position: relative;
+    border: 3px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #120c1f;
+    height: 74px;
+  }
+
+  .shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .shot.wide { grid-column: 1 / -1; height: 148px; }
+
+  .shot span {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    border: 2px solid var(--line);
+    border-radius: 7px;
+    background: rgba(20, 12, 34, .86);
+    font-size: 10.5px;
+    color: var(--yellow);
+  }
+
+  /* ---------- ТАЙМЛАЙН ---------- */
+  .plan { margin: 0; padding: 0; list-style: none; }
+  .plan li {
+    display: grid;
+    grid-template-columns: 68px 1fr;
+    gap: 7px;
+    padding: 3px 0;
+    border-bottom: 1px dashed rgba(255, 255, 255, .14);
+  }
+  .plan li:last-child { border-bottom: 0; }
+  .plan .when {
+    align-self: start;
+    padding: 1px 6px;
+    border: 2px solid var(--line);
+    border-radius: 7px;
+    background: var(--mint);
+    color: #06251a;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  ol.usp { margin: 0; padding-left: 18px; }
+  ol.usp li { margin-bottom: 4px; }
+  ol.usp b { color: var(--yellow); }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 6px 4px 0;
+    font-size: 11px;
+    color: #9c92b8;
+  }
+
+  /* ---------- МОБИЛЬНЫЕ ---------- */
+  @media (max-width: 900px) {
+    body { font-size: 13.5px; padding: 10px; }
+    header.hero { grid-template-columns: 64px 1fr; }
+    .hero-face { width: 64px; height: 64px; }
+    h1 { font-size: 24px; }
+    .play { grid-column: 1 / -1; text-align: center; }
+    main.grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- ПЕЧАТЬ: ровно одна А4 ---------- */
+  @media print {
+    @page { size: A4 portrait; margin: 8mm; }
+
+    html, body { height: auto; background: #fff !important; }
+    body {
+      padding: 0;
+      color: #111;
+      font-size: 7.1pt;
+      line-height: 1.18;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page { min-height: 0; gap: 4mm; max-width: none; }
+
+    header.hero {
+      grid-template-columns: 12mm 1fr auto;
+      gap: 3mm;
+      padding: 2mm 3mm;
+      border-width: 2px;
+      box-shadow: none;
+      border-radius: 10px;
+    }
+    .hero-face { width: 12mm; height: 12mm; }
+    h1 { font-size: 15.5pt; text-shadow: 2px 2px 0 #000; }
+    .sub { font-size: 7.6pt; margin: 0.5mm 0 1mm; }
+    .meta li { font-size: 6.1pt; padding: 0 4px; }
+    .play { font-size: 7.6pt; padding: 1.5mm 3mm; box-shadow: none; }
+
+    main.grid { gap: 3mm; }
+    .col { gap: 3mm; }
+    .card {
+      padding: 1.4mm 2.4mm;
+      border-width: 2px;
+      box-shadow: none;
+      border-radius: 8px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .card h2 { font-size: 7.8pt; margin-bottom: 1mm; }
+    .card h2 .num { font-size: 6.8pt; }
+    .shots { gap: 2mm; padding: 2mm; }
+    .shot:not(.wide) { display: none; }
+    .shot { border-width: 2px; aspect-ratio: auto; height: 19mm; }
+    .shot.wide { height: 23mm; }
+    .shot span { font-size: 5.8pt; padding: 0 3px; }
+    .plan li { padding: 0.6mm 0; grid-template-columns: 14mm 1fr; }
+    .plan .when { font-size: 5.8pt; }
+    footer { font-size: 5.8pt; padding-top: 1mm; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <img class="hero-face" src="./assets/face.png" alt="Конфеточка">
+    <div>
+      <h1>СПАСТИ КОНФЕТОЧКУ!</h1>
+      <p class="sub">Save the Candy!</p>
+      <ul class="meta">
+        <li><b>Жанр:</b> 2D Puzzle-Adventure / Quest с физикой и чёрным юмором</li>
+        <li><b>Платформы:</b> PC (Steam), Web, Mobile</li>
+        <li><b>Движок и AI-стек:</b> Godot 4.7 | VS Code + Cline (DeepSeek V4.1 Flash), финальная доработка — DeepSeek Harness</li>
+        <li><b>Референсы:</b> Chuchel / Samorost (Amanita Design), Happy Wheels, Limbo</li>
+      </ul>
+    </div>
+    <a class="play" href="./index.html">▶ ИГРАТЬ В ПРОТОТИП</a>
+  </header>
+
+  <main class="grid">
+
+    <section class="col">
+
+      <article class="card">
+        <h2><span class="num">1</span>О чём игра и в чём её идея</h2>
+        <p class="lead">«Спасти Конфеточку!» — это абсурдный 2D-квест-головоломка про выживание и смекалку в мире с гротескной, нарочито наивной рисовкой и чёрным юмором. Главный герой пытается выбраться из смертельно опасного мира и спасти Конфеточку от очень голодного Повара.</p>
+        <p>Главная фишка игры — тактильная физика и нестандартное использование окружения: игрок решает пространственные загадки с помощью прицельного метания копий, камней и использования тел поверженных врагов как тяжёлых снарядов или мостов через ловушки.</p>
+      </article>
+
+      <article class="card">
+        <h2><span class="num">2</span>Игровой цикл и ключевые механики <span class="tag">прототип 30+ минут</span></h2>
+        <ul class="clean">
+          <li><b>Прицельная баллистика копья:</b> при переноске копьё работает как турель — угол наклона плавно следит за курсором мыши, а при броске оно летит по физически достоверной дуге с разворотом по вектору скорости; после падения копьё можно снова подобрать и использовать повторно.</li>
+          <li><b>«Боулинг телами» и цепные реакции:</b> игрок может поднимать поверженных врагов и бросать их; брошенный враг летит как смертельный снаряд, при ударе разлетается на части, а при попадании в другого врага гарантированно разрывает его на куски.</li>
+          <li><b>Интерактивная среда и удобство:</b> комбинирование предметов (камни, копьё, перетаскивание объектов), мгновенный рестарт уровня (R), сохранение прогресса, отключение звука и адаптивное управление для ПК и мобильных экранов.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2><span class="num">4</span>Почему в это интересно играть — УТП</h2>
+        <ol class="usp">
+          <li>Контраст «милой» 2D-рисовки и жёсткого чёрного юмора.</li>
+          <li>Физическая песочница внутри квеста — оружие и тела врагов работают как полноценные физические объекты для экспериментов.</li>
+          <li>Высокий вирусный потенциал для стримеров и коротких видео (TikTok / YouTube Shorts).</li>
+        </ol>
+      </article>
+
+    </section>
+
+    <section class="col">
+
+      <article class="card shots">
+        <div class="shot wide">
+          <img src="./assets/shot_start.png" alt="Геймплей: Дон на уровне с ямой и руинами">
+          <span>Уровень 1: яма, руины и очень голодный Повар</span>
+        </div>
+        <div class="shot">
+          <img src="./assets/shot_pit.png" alt="Яма с шипами">
+          <span>Яма с шипами</span>
+        </div>
+        <div class="shot">
+          <img src="./assets/shot_touch.png" alt="Сенсорное управление на мобильном">
+          <span>Мобильное управление</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2><span class="num">3</span>Развитие в полной версии <span class="tag">ориентир — Amanita Design</span></h2>
+        <p>Трансформация из серии физических головоломок в полноценный сюжетный квест с невербальным повествованием (без лишнего текста), интерактивными мини-сценами, эксцентричными NPC, новыми инструментами, скрытыми концовками и многофазной босс-головоломкой с Поваром.</p>
+      </article>
+
+      <article class="card">
+        <h2><span class="num">5</span>Коммерческий потенциал (Steam) и план производства</h2>
+        <p>Инди-квесты с авторским стилем и чёрным юмором (<i>Chuchel</i>, <i>Little Misfortune</i>, <i>Fran Bow</i>, <i>Henry Stickmin</i>) стабильно собирают лояльную аудиторию в Steam за счёт органического вирального охвата.</p>
+        <ul class="plan">
+          <li><span class="when">Месяц 1–2</span><span>Расширение квестового ядра (инвентарь, интерактивные триггеры, невербальные сцены в духе Amanita Design), полировка физики бросков и хитбоксов.</span></li>
+          <li><span class="when">Месяц 3–4</span><span>Проектирование и сборка 15–20 уникальных сюжетных локаций, создание мини-игр и финальной схватки с Поваром.</span></li>
+          <li><span class="when">Месяц 5</span><span>Авторский саунд-дизайн, озвучка эмоций персонажей, доработка анимаций, поддержка геймпадов и Steam Deck.</span></li>
+          <li><span class="when">Месяц 6</span><span>Плейтесты, настройка баланса подсказок, локализация интерфейса (10+ языков), интеграция Steam-достижений и релиз.</span></li>
+        </ul>
+      </article>
+
+    </section>
+  </main>
+
+  <footer>
+    <span>Спасти Конфеточку! · Save the Candy! — прототип, 5 уровней, ~30 минут</span>
+    <span><a href="./index.html" style="color:#ffd447">▶ Играть в прототип</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
