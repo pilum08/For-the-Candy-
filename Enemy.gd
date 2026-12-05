@@ -62,6 +62,9 @@ const HITBOX_OFFSET := Vector2(-5.0, -310.0)
 @export_group("Прочее")
 ## Сцена трупа (Corpse.tscn). Пусто — враг просто исчезает.
 @export var corpse_scene: PackedScene
+## Оставляет ли моб труп, который можно взять в руки. Труп — единственный способ заполнить
+## яму, поэтому он есть только у обычного жёлтого моба; остальные виды разлетаются на части.
+@export var leaves_corpse: bool = true
 ## Группа, в которой искать цель.
 @export var target_group: StringName = &"player"
 
@@ -274,13 +277,16 @@ func _die() -> void:
 	_state = State.DEAD
 	Sfx.play(&"enemy_die")
 	died.emit(self)
-	# Труп не положен — моб разлетается на части (MobDeathBurst.gd) в двух случаях, по порядку:
+	# Труп не положен — моб разлетается на части (MobDeathBurst.gd) в трёх случаях, по порядку:
+	#   0) это НЕ стандартный жёлтый вид (leaves_corpse = false) — прыгун, харкун, толстяк,
+	#      дальнобойный: труп можно взять только у жёлтого, это валюта для ямы;
 	#   1) какая-то яма уже заполнена целиком и выпал шанс decay_chance_when_pit_full;
 	#   2) место под труп исчерпано (лимит LevelController.can_spawn_corpse()).
 	# Иначе — обычный труп. Контроллера в сцене нет — труп как раньше.
 	var controller := get_tree().get_first_node_in_group(LEVEL_CONTROLLER_GROUP) as LevelController
-	var decay := false
-	if controller != null:
+	# Не жёлтый вид — трупа нет никогда, только разлёт на части.
+	var decay := not leaves_corpse
+	if controller != null and not decay:
 		if controller.is_any_pit_full() and randf() < controller.decay_chance_when_pit_full:
 			decay = true
 		elif not controller.can_spawn_corpse():

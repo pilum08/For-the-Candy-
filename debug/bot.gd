@@ -80,6 +80,14 @@ var _poke_test: bool = false
 var _poke_done: bool = false
 var _pause_at: float = -1.0
 var _pause_step: int = 0
+## Тест броска копья: --throw-spear=N — на этой секунде швырнуть копьё вправо и
+## проследить, куда оно упадёт (не проваливается ли сквозь землю).
+## --spear: выдать копьё в руки (делается на первом кадре, а не в _ready:
+## Game грузит прогресс позже, чем Bot._ready, и обнулял флаг).
+var _want_spear: bool = false
+var _throw_spear_at: float = -1.0
+var _throw_spear_left: float = 0.0
+
 ## Время с момента выстрела ядром (ждём победу) и флаг «ядро уже улетело».
 var _shot_wait: float = -1.0
 ## Кэш ссылок: сцена перезагружается, поэтому всё берём заново каждый дум.
@@ -114,11 +122,11 @@ func _ready() -> void:
 		if arg.begins_with("--at="):
 			_teleport_x = float(arg.get_slice("=", 1))
 		if arg == "--spear":
-			var game := get_node_or_null(^"/root/Game")
-			if game != null:
-				game.set(&"has_spear", true)
+			_want_spear = true
 		if arg == "--poke-test":
 			_poke_test = true
+		if arg.begins_with("--throw-spear="):
+			_throw_spear_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--pause-at="):
 			_pause_at = float(arg.get_slice("=", 1))
 	set_physics_process(true)
@@ -142,6 +150,8 @@ func _physics_process(delta: float) -> void:
 	_tick_teleport()
 	_tick_poke_test()
 	_tick_pause_test()
+	_tick_want_spear()
+	_tick_throw_spear(delta)
 	if not enabled:
 		return
 	if _shot_wait >= 0.0:
@@ -332,6 +342,62 @@ func _tick_poke_test() -> void:
 
 
 ## Пауза по Esc: нажать, проверить, отпустить.
+## Выдать копьё в руки, когда мир уже точно готов (см. _want_spear).
+func _tick_want_spear() -> void:
+	if not _want_spear:
+		return
+	var player: Node = get_tree().get_first_node_in_group(&"player")
+	if player == null:
+		return
+	_want_spear = false
+	var game := get_node_or_null(^"/root/Game")
+	if game != null:
+		game.set(&"has_spear", true)
+	if player.call(&"carried_item") != null:
+		print("[TEST] копьё уже в руках")
+		return
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var spear := (preload("res://Spear.tscn") as PackedScene).instantiate()
+	scene.add_child(spear)
+	if spear is Node2D:
+		(spear as Node2D).global_position = (player as Node2D).global_position
+	var taken: bool = bool(player.call(&"take_item", spear))
+	print("[TEST] копьё выдано: %s" % taken)
+
+
+func _tick_throw_spear(delta: float) -> void:
+	if _throw_spear_at >= 0.0 and Telemetry._elapsed() >= _throw_spear_at:
+		_throw_spear_at = -1.0
+		var player := get_tree().get_first_node_in_group(&"player")
+		if player == null:
+			return
+		var item: Node = player.call(&"carried_item")
+		if item == null:
+			print("[TEST] копья в руках нет")
+			return
+		print("[TEST] бросаю копьё справа от героя")
+		player.call(&"_use_item")
+		_throw_spear_left = 4.0
+		return
+	if _throw_spear_left > 0.0:
+		_throw_spear_left -= delta
+		var spear: Node = get_tree().current_scene.get_node_or_null(^"Spear") if get_tree().current_scene != null else null
+		if spear is RigidBody2D:
+			var body := spear as RigidBody2D
+			print("[TEST] копьё: pos=%.0f,%.0f скор=%.0f,%.0f слой=%d маска=%d" % [
+				body.global_position.x, body.global_position.y,
+				body.linear_velocity.x, body.linear_velocity.y,
+				body.collision_layer, body.collision_mask])
+		if _throw_spear_left <= 0.0:
+			print("[TEST] конец наблюдения за копьём, пробую подобрать")
+			var p2: Node = get_tree().get_first_node_in_group(&"player")
+			if p2 != null and spear != null:
+				var back: bool = bool(p2.call(&"take_item", spear))
+				print("[TEST] подобрал копьё обратно: %s" % back)
+
+
 func _tick_pause_test() -> void:
 	if _pause_at < 0.0 or _pause_step >= 2:
 		return

@@ -12,7 +12,7 @@
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("2_entry")
 mob_scene = ExtResource("s0")
-weight = 2.0
+weight = 6.0
 
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("2_entry")

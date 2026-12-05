@@ -35,6 +35,9 @@ const LAYER := 128
 const MASK := 4
 ## Слой врагов: по нему летящее копьё ищет, кого убить.
 const ENEMY_LAYER := 2
+## Линия земли в мире: статическая земля лежит на y = 0 (main.tscn, StaticBody2D).
+## По ней копьё и укладывается — не полагаемся на физику приземления.
+const GROUND_Y := 0.0
 
 @export_group("Размер")
 ## Во сколько раз ИСХОДНЫЙ рисунок копья больше файла в проекте (исходная ширина / ширина файла).
@@ -85,6 +88,8 @@ var _fly_timer: float = 0.0
 ## Зона попадания по мобам (создаётся кодом, см. _build_hit_area).
 var _hit_area: Area2D
 ## Пауза до следующего удара древком.
+## Полёт кончился, копьё падает и ждёт касания земли.
+var _landing: bool = false
 var _poke_left: float = 0.0
 
 
@@ -304,6 +309,8 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not _flying:
+		if _landing and global_position.y >= GROUND_Y:
+			_land_on_ground()
 		return
 	_fly_timer += delta
 	# Летим остриём вперёд, не кувыркаясь: поворот подгоняем под скорость каждый кадр.
@@ -351,7 +358,7 @@ func _stop_flight() -> void:
 	if not _flying:
 		return
 	_flying = false
-	set_physics_process(false)
+	_landing = true        # физику не гасим: ждём касания земли
 	_fly_timer = 0.0
 	if _hit_area != null:
 		_hit_area.monitoring = false
@@ -360,6 +367,22 @@ func _stop_flight() -> void:
 	gravity_scale = 1.0   # полёт кончился — копьё снова обычный предмет и падает
 	linear_velocity *= 0.15
 	angular_velocity = 0.0
+
+
+## Копьё коснулось земли: кладём его плашмя, гасим физику и возвращаем слой «предметы».
+## С этого момента копьё лежит и его можно снова взять (E) — то же, что было бы после обычного
+## падения, но не зависит от того, поймает ли физика статическую землю.
+func _land_on_ground() -> void:
+	_landing = false
+	set_physics_process(false)
+	global_position.y = GROUND_Y
+	linear_velocity = Vector2.ZERO
+	angular_velocity = 0.0
+	rotation = deg_to_rad(90.0)   # лежит плашмя вдоль земли
+	freeze = true
+	collision_layer = LAYER       # слой 8 «предметы»: зона подбора героя его видит
+	collision_mask = 0
+	print("[SPEAR] приземлилось на x=%.0f" % global_position.x)
 
 
 ## Масштаб узла (у гнезда носильщика): |global_scale| — по нему делим, чтобы мировой размер остался.

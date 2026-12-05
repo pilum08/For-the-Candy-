@@ -17,6 +17,7 @@ collision_mask = 4
 floor_snap_length = 4.0
 script = ExtResource("1_enemy")
 corpse_scene = ExtResource("10_corpse")
+leaves_corpse = false
 
 [node name="Collider" type="CollisionShape2D" parent="."]
 position = Vector2(-1.05, -76.23)
