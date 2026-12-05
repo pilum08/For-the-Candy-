@@ -21,10 +21,10 @@
 [ext_resource type="Texture2D" path="res://Sprites/background/ground_right.png" id="19_gr"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ryguw"]
-size = Vector2(530, 120)
+size = Vector2(1630, 120)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_groundR"]
-size = Vector2(2932, 120)
+size = Vector2(3400, 120)
 
 [node name="World" type="Node2D" unique_id=659129046]
 
@@ -36,11 +36,11 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Ground" unique_id=1636462475]
-position = Vector2(-1735, 0)
+position = Vector2(-2285, 0)
 shape = SubResource("RectangleShape2D_ryguw")
 
 [node name="Visual" type="Sprite2D" parent="Ground" unique_id=647200290]
-position = Vector2(-2000, -60)
+position = Vector2(-3100, -60)
 texture = ExtResource("18_gl")
 centered = false
 texture_filter = 1
@@ -52,7 +52,7 @@ centered = false
 texture_filter = 1
 
 [node name="ShapeRight" type="CollisionShape2D" parent="Ground" unique_id=86759478]
-position = Vector2(676, 0)
+position = Vector2(910, 0)
 shape = SubResource("RectangleShape2D_groundR")
 
 [node name="Pit" parent="." unique_id=513324870 instance=ExtResource("4_pit")]
