@@ -89,6 +89,8 @@ var _want_spear: bool = false
 var _mute_at: float = -1.0
 ## --corpse-test=N: на этой секунде бросить труп в моба (проверка разлёта).
 var _corpse_test_at: float = -1.0
+## --corpse-pit=N: бросить трупы сверху в яму (проверка заполнения).
+var _corpse_pit_at: float = -1.0
 var _throw_spear_at: float = -1.0
 var _throw_spear_left: float = 0.0
 
@@ -127,6 +129,8 @@ func _ready() -> void:
 			_teleport_x = float(arg.get_slice("=", 1))
 		if arg == "--spear":
 			_want_spear = true
+		if arg.begins_with("--corpse-pit="):
+			_corpse_pit_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--corpse-test="):
 			_corpse_test_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--mute-toggle="):
@@ -165,6 +169,7 @@ func _physics_process(delta: float) -> void:
 	_tick_want_spear()
 	_tick_mute()
 	_tick_corpse_test()
+	_tick_corpse_pit()
 	_tick_throw_spear(delta)
 	if not enabled:
 		return
@@ -383,6 +388,28 @@ func _tick_want_spear() -> void:
 
 ## Переключить звук на заданной секунде (проверка настроек, см. --mute-toggle=N).
 ## Бросить труп в моба (см. --corpse-test=N): проверка смертельного броска и разлёта на части.
+## Бросить трупы сверху в яму (см. --corpse-pit=N): проверка, что они падают внутрь,
+## а не разлетаются на части в воздухе.
+func _tick_corpse_pit() -> void:
+	if _corpse_pit_at < 0.0 or Telemetry._elapsed() < _corpse_pit_at:
+		return
+	_corpse_pit_at = -1.0
+	var scene := get_tree().current_scene
+	var pit := get_tree().get_first_node_in_group(&"pits") as Node2D
+	if scene == null or pit == null:
+		return
+	var half := float(pit.get(&"pit_width")) * 0.5
+	var count := int(pit.get(&"section_count"))
+	for i in count + 1:
+		var corpse := (load("res://Corpse.tscn") as PackedScene).instantiate() as RigidBody2D
+		scene.add_child(corpse)
+		var x := pit.global_position.x - half + half * 2.0 * (float(i) + 0.5) / float(count)
+		corpse.global_position = Vector2(x, -320.0)
+		corpse.call(&"launch", Vector2(0.0, 1.0), 520.0)
+		corpse.rotation = 0.0
+	print("[TEST] в яму брошено %d трупов сверху" % (count + 1))
+
+
 func _tick_corpse_test() -> void:
 	if _corpse_test_at < 0.0 or Telemetry._elapsed() < _corpse_test_at:
 		return

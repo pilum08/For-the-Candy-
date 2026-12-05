@@ -257,8 +257,9 @@ func _physics_process(delta: float) -> void:
 			print("[CORPSE] брошенный труп сбил %s" % String(enemy.name))
 		_burst_thrown()
 		return
-	# 2) Долетел до земли на скорости — разлёт.
-	if speed >= THROWN_MIN_IMPACT_SPEED and global_position.y >= GROUND_Y:
+	# 2) Долетел до земли на скорости — разлёт. Но над ямой земли НЕТ: там труп должен
+	#    упасть внутрь и заполнить секцию (иначе яму нечем закрыть).
+	if not _over_pit() and speed >= THROWN_MIN_IMPACT_SPEED and global_position.y >= GROUND_Y:
 		_burst_thrown()
 		return
 	# 3) Страховка: слишком долго «летим» — снова обычный труп.
@@ -266,10 +267,22 @@ func _physics_process(delta: float) -> void:
 		_thrown = false
 
 
-## Удар о стену/пол: тело разлетается, если скорость была достаточной.
+## Удар о стену/пол: тело разлетается, если скорость была достаточной. Внутри ямы не
+## разлетается — труп падает на дно и его подбирает секция ямы.
 func _on_body_entered(_body: Node) -> void:
-	if _thrown and linear_velocity.length() >= THROWN_MIN_IMPACT_SPEED:
+	if not _thrown or _over_pit():
+		return
+	if linear_velocity.length() >= THROWN_MIN_IMPACT_SPEED:
 		_burst_thrown()
+
+
+## Труп сейчас над ямой? Тогда «земли» под ним нет — пусть падает внутрь.
+func _over_pit() -> bool:
+	var pit := get_tree().get_first_node_in_group(&"pits") as Node2D
+	if pit == null:
+		return false
+	var half := float(pit.get(&"pit_width")) * 0.5
+	return absf(global_position.x - pit.global_position.x) <= half
 
 
 ## Разлёт брошенного трупа: части тела по паспорту вида + брызги крови, сам труп удаляется.

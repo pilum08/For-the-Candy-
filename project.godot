@@ -25,6 +25,7 @@ Game="*res://levels/game.gd"
 Pause="*res://ui/pause_menu.gd"
 Sfx="*res://audio/sfx.gd"
 Music="*res://audio/music.gd"
+TouchHUD="*res://ui/touch_controls.gd"
 Settings="*res://audio/settings.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
@@ -32,6 +33,10 @@ _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
 
 [editor_plugins]
 

@@ -522,17 +522,28 @@ func _tick_combat(delta: float) -> void:
 		if _carried.has_method(&"poke"):
 			_carried.call(&"poke")
 			return
+	# Палец на экранной кнопке — не бросок: с эмуляцией мыши касание кнопки выглядит как ЛКМ.
+	var touch_block := _touch_blocks_pointer()
 	if _carried != null:
 		# Предмет в руках: ЛКМ — его действие (у трупа это бросок, у пушки пока заглушка), а
 		# стрелять в этот момент нельзя (см. can_shoot).
-		if Input.is_action_just_pressed("shoot"):
+		if Input.is_action_just_pressed("shoot") and not touch_block:
 			_use_item()
 			# Это нажатие ЛКМ «съедено»: палец ещё на кнопке, но снаряда после броска
 			# не будет — только после отпускания и нового нажатия (см. _shoot_consumed).
 			_shoot_consumed = true
 		return
-	if Input.is_action_pressed("shoot") and not _shoot_consumed:
+	if Input.is_action_pressed("shoot") and not _shoot_consumed and not touch_block:
 		_shoot()
+
+
+## Палец на экранных кнопках не должен превращаться в выстрел/бросок: касание кнопки при
+## emulate_mouse_from_touch выглядит как ЛКМ. Спрашиваем слой TouchHUD.
+func _touch_blocks_pointer() -> bool:
+	var hud := get_node_or_null(^"/root/TouchHUD")
+	if hud == null:
+		return false
+	return bool(hud.call(&"is_pointer_on_controls"))
 
 
 ## Можно ли сейчас выстрелить. Снаряд создаётся ровно в одном месте — _shoot(), и он зовёт
