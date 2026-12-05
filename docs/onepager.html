@@ -172,6 +172,23 @@
   ul.clean li::marker { color: var(--yellow); }
   ul.clean b { color: var(--mint); }
 
+  .cast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 2px dashed rgba(255, 255, 255, .14);
+  }
+
+  .cast figure { margin: 0; display: flex; align-items: center; gap: 5px; }
+  .cast img {
+    height: 34px;
+    width: auto;
+    filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .55));
+  }
+  .cast figcaption { font-size: 10.5px; color: var(--dim); }
+
   .tag {
     display: inline-block;
     margin: 0 4px 4px 0;
@@ -346,6 +363,11 @@
         <h2><span class="num">1</span>О чём игра и в чём её идея</h2>
         <p class="lead">«Спасти Конфеточку!» — это абсурдный 2D-квест-головоломка про выживание и смекалку в мире с гротескной, нарочито наивной рисовкой и чёрным юмором. Главный герой пытается выбраться из смертельно опасного мира и спасти Конфеточку от очень голодного Повара.</p>
         <p>Главная фишка игры — тактильная физика и нестандартное использование окружения: игрок решает пространственные загадки с помощью прицельного метания копий, камней и использования тел поверженных врагов как тяжёлых снарядов или мостов через ловушки.</p>
+        <div class="cast">
+          <figure><img src="./assets/hero.png" alt="Дон"><figcaption>Дон</figcaption></figure>
+          <figure><img src="./assets/enemy.png" alt="Враг"><figcaption>Враги</figcaption></figure>
+          <figure><img src="./assets/cook.png" alt="Повар"><figcaption>Повар</figcaption></figure>
+        </div>
       </article>
 
       <article class="card">
