@@ -259,8 +259,9 @@ func _on_hit_box_exited(other: Node2D) -> void:
 # ============================================================================
 # УРОН, ЛИЦО, СМЕРТЬ
 # ============================================================================
-## Камень попал: снимаем HP, откатываем по direction, на 2 позы подменяем лицо.
-func take_hit(damage: float, direction: Vector2) -> void:
+## Попадание: снимаем HP, откатываем по direction, на 2 позы подменяем лицо.
+## force_burst = true — умереть «на части», без целого трупа (так убивает брошенный труп).
+func take_hit(damage: float, direction: Vector2, force_burst: bool = false) -> void:
 	if _state == State.DEAD:
 		return
 	_hp -= damage
@@ -268,10 +269,10 @@ func take_hit(damage: float, direction: Vector2) -> void:
 	_knock_timer = knock_time
 	visual.flash_damage_face()   # лицо «урон» на 2 кадра бега (потом MobVisual вернёт покой)
 	if _hp <= 0.0:
-		_die()
+		_die(force_burst)
 
 
-func _die() -> void:
+func _die(force_burst: bool = false) -> void:
 	if _state == State.DEAD:
 		return
 	_state = State.DEAD
@@ -284,8 +285,9 @@ func _die() -> void:
 	#   2) место под труп исчерпано (лимит LevelController.can_spawn_corpse()).
 	# Иначе — обычный труп. Контроллера в сцене нет — труп как раньше.
 	var controller := get_tree().get_first_node_in_group(LEVEL_CONTROLLER_GROUP) as LevelController
-	# Не жёлтый вид — трупа нет никогда, только разлёт на части.
-	var decay := not leaves_corpse
+	# Не жёлтый вид — трупа нет никогда, только разлёт на части. Брошенный труп убивает
+	# насмерть и всегда «на части», даже если это обычный жёлтый моб.
+	var decay := force_burst or not leaves_corpse
 	if controller != null and not decay:
 		if controller.is_any_pit_full() and randf() < controller.decay_chance_when_pit_full:
 			decay = true

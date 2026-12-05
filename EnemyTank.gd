@@ -17,8 +17,8 @@ func _apply_level_scaling() -> void:
 
 
 ## Откат режем, но урон получаем полностью: он тяжёлый, а не неуязвимый.
-func take_hit(damage: float, direction: Vector2) -> void:
+func take_hit(damage: float, direction: Vector2, force_burst: bool = false) -> void:
 	var saved := knockback
 	knockback = saved * knockback_resist
-	super.take_hit(damage, direction)
+	super.take_hit(damage, direction, force_burst)
 	knockback = saved

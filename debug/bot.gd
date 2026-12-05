@@ -87,6 +87,8 @@ var _pause_step: int = 0
 var _want_spear: bool = false
 ## --mute-toggle: на этой секунде переключить звук (проверка settings.cfg).
 var _mute_at: float = -1.0
+## --corpse-test=N: на этой секунде бросить труп в моба (проверка разлёта).
+var _corpse_test_at: float = -1.0
 var _throw_spear_at: float = -1.0
 var _throw_spear_left: float = 0.0
 
@@ -125,6 +127,8 @@ func _ready() -> void:
 			_teleport_x = float(arg.get_slice("=", 1))
 		if arg == "--spear":
 			_want_spear = true
+		if arg.begins_with("--corpse-test="):
+			_corpse_test_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--mute-toggle="):
 			_mute_at = float(arg.get_slice("=", 1))
 		if arg == "--poke-test":
@@ -160,6 +164,7 @@ func _physics_process(delta: float) -> void:
 	_tick_pause_test()
 	_tick_want_spear()
 	_tick_mute()
+	_tick_corpse_test()
 	_tick_throw_spear(delta)
 	if not enabled:
 		return
@@ -377,6 +382,25 @@ func _tick_want_spear() -> void:
 
 
 ## Переключить звук на заданной секунде (проверка настроек, см. --mute-toggle=N).
+## Бросить труп в моба (см. --corpse-test=N): проверка смертельного броска и разлёта на части.
+func _tick_corpse_test() -> void:
+	if _corpse_test_at < 0.0 or Telemetry._elapsed() < _corpse_test_at:
+		return
+	_corpse_test_at = -1.0
+	var scene := get_tree().current_scene
+	var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
+	if scene == null or player == null:
+		return
+	var enemy := (load("res://Enemy.tscn") as PackedScene).instantiate() as Node2D
+	scene.add_child(enemy)
+	enemy.global_position = player.global_position + Vector2(560.0, -100.0)
+	var corpse := (load("res://Corpse.tscn") as PackedScene).instantiate() as RigidBody2D
+	scene.add_child(corpse)
+	corpse.global_position = player.global_position + Vector2(140.0, -90.0)
+	corpse.call(&"launch", Vector2.RIGHT, 1200.0)
+	print("[TEST] труп брошен в моба на x=%.0f" % (player.global_position.x + 140.0))
+
+
 func _tick_mute() -> void:
 	if _mute_at < 0.0 or Telemetry._elapsed() < _mute_at:
 		return

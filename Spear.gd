@@ -275,9 +275,9 @@ func use_action(aim_point: Vector2) -> void:
 	collision_layer = 0          # пока летит — невидимо для зоны подбора и врагов
 	collision_mask = MASK
 	rotation = direction.angle() + PI * 0.5   # древко вдоль полёта (арт нарисован стоя)
-	# Гравитацию на полёте гасим: копьё — прямое оружие, целиться надо туда, куда хочешь попасть.
-	# Иначе на 400 px оно проседает на сотню пикселей и «дальнобойность» превращается в лотерею.
-	gravity_scale = 0.0
+	# Баллистика как у камня: копьё летит по дуге под гравитацией, а угол ведём по вектору
+	# скорости (см. _physics_process) — острие всегда по траектории.
+	gravity_scale = 1.0
 	linear_velocity = direction * throw_speed
 	angular_velocity = 0.0
 	Sfx.play(&"throw")
@@ -305,6 +305,27 @@ func _leave_hands() -> void:
 # ============================================================================
 func _process(delta: float) -> void:
 	_poke_left = maxf(_poke_left - delta, 0.0)
+	_aim_at_mouse()
+
+
+## ПРИЦЕЛИВАНИЕ В РУКАХ: острие смотрит на курсор, как турель.
+## Угол считаем в системе родителя (гнезда в руках): оно лежит внутри Visual героя и может
+## быть отражено по X (герой смотрит влево), поэтому мировое направление переводим в
+## локальное — иначе копьё встаёт «вверх ногами». Пока идёт выпад древком (poke), не
+## вмешиваемся: там угол ведёт анимация.
+func _aim_at_mouse() -> void:
+	if _carrier == null or not is_instance_valid(_carrier) or _flying:
+		return
+	if _poke_left > poke_cooldown - 0.25:
+		return   # идёт выпад: угол ведёт _lunge()
+	var parent := get_parent() as Node2D
+	if parent == null:
+		return
+	var dir := get_global_mouse_position() - global_position
+	if dir.length_squared() < 16.0:
+		return
+	var local := parent.global_transform.basis_xform_inv(dir)
+	rotation = local.angle() + PI * 0.5
 
 
 func _physics_process(delta: float) -> void:
@@ -318,6 +339,10 @@ func _physics_process(delta: float) -> void:
 		rotation = linear_velocity.angle() + PI * 0.5
 		angular_velocity = 0.0
 	_check_hit_along_flight()
+	# Дуга закончилась о землю: копьё ложится и снова становится подбираемым предметом.
+	if _flying and global_position.y >= GROUND_Y:
+		_land_on_ground()
+		return
 	if _flying and _fly_timer >= fly_timeout:
 		_stop_flight()
 

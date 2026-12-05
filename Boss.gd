@@ -204,7 +204,7 @@ func _end_vulnerable() -> void:
 # УРОН
 # ============================================================================
 ## Урон проходит ТОЛЬКО в окно уязвимости и всегда ровно на 1 — никаких «залил HP».
-func take_hit(_damage: float, _direction: Vector2) -> void:
+func take_hit(_damage: float, _direction: Vector2, _force_burst: bool = false) -> void:
 	if _dead:
 		return
 	if not _vulnerable:

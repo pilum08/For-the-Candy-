@@ -117,6 +117,10 @@ func _ready() -> void:
 	save_z()      # «как в сцене»: относительность z и «рисоваться за родителем»
 	restore_z()   # и мировой z по явному правилу corpse_world_z (труп на земле — позади героя)
 	_apply_scale()
+	# Столкновения нужны, чтобы поймать удар брошенного трупа о землю/стену.
+	contact_monitor = true
+	max_contacts_reported = 4
+	body_entered.connect(_on_body_entered)
 
 
 ## Вид из паспорта моба: картинка трупа (corpse_texture) и масштаб (art_scale). Зовётся в _ready.
@@ -217,14 +221,100 @@ func put_down(at: Vector2, impulse: Vector2 = Vector2.ZERO) -> void:
 
 ## Бросили: труп покидает CarryPoint и летит по дуге — дальше обычная физика RigidBody2D.
 func launch(dir: Vector2, speed: float) -> void:
-	if _carrier == null:
-		return
 	restore_physics()
 	if dir.length_squared() < 0.0001:
 		dir = Vector2.RIGHT
 	linear_velocity = dir.normalized() * speed
 	if throw_spin > 0.0:
 		angular_velocity = randf_range(-throw_spin, throw_spin)
+	_begin_thrown()
+
+
+## Перевод в состояние «брошен»: с этого момента труп смертоносен и разлетается при ударе.
+func _begin_thrown() -> void:
+	_thrown = true
+	_burst_done = false
+	_thrown_timer = 0.0
+	freeze = false
+
+
+## Полёт брошенного трупа: ищем моба на пути и проверяем удар о землю.
+func _physics_process(delta: float) -> void:
+	if not _thrown:
+		return
+	_thrown_timer += delta
+	var speed := linear_velocity.length()
+	var dir := linear_velocity.normalized() if speed > 1.0 else Vector2.RIGHT
+	# 1) Сбил моба: он умирает «на части», труп-снаряд разлетается сам.
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		if not is_instance_valid(enemy):
+			continue
+		var point: Vector2 = (enemy as Node2D).global_position + Vector2(0.0, -55.0)
+		if point.distance_to(global_position + Vector2(0.0, -40.0)) > THROWN_HIT_RADIUS:
+			continue
+		if enemy.has_method(&"take_hit"):
+			enemy.call(&"take_hit", 999.0, dir, true)
+			print("[CORPSE] брошенный труп сбил %s" % String(enemy.name))
+		_burst_thrown()
+		return
+	# 2) Долетел до земли на скорости — разлёт.
+	if speed >= THROWN_MIN_IMPACT_SPEED and global_position.y >= GROUND_Y:
+		_burst_thrown()
+		return
+	# 3) Страховка: слишком долго «летим» — снова обычный труп.
+	if _thrown_timer >= THROWN_TIMEOUT:
+		_thrown = false
+
+
+## Удар о стену/пол: тело разлетается, если скорость была достаточной.
+func _on_body_entered(_body: Node) -> void:
+	if _thrown and linear_velocity.length() >= THROWN_MIN_IMPACT_SPEED:
+		_burst_thrown()
+
+
+## Разлёт брошенного трупа: части тела по паспорту вида + брызги крови, сам труп удаляется.
+func _burst_thrown() -> void:
+	if _burst_done:
+		return
+	_burst_done = true
+	_thrown = false
+	var world := get_tree().current_scene
+	var facing := -1 if _mirror > 0.0 else 1
+	if world != null and mob_rig != null:
+		var burst := MobDeathBurstScript.new() as Node2D
+		burst.name = "CorpseBurst"
+		world.add_child(burst)
+		burst.call_deferred(&"burst", mob_rig, global_position + Vector2(0.0, -40.0), enemy_scale, facing)
+	_spawn_blood(world)
+	queue_free()
+
+
+## Брызги крови: короткий одноразовый веер красных квадратиков.
+func _spawn_blood(world: Node) -> void:
+	if world == null:
+		return
+	var blood := CPUParticles2D.new()
+	blood.name = "Blood"
+	blood.one_shot = true
+	blood.emitting = false
+	blood.amount = 16
+	blood.lifetime = 0.8
+	blood.explosiveness = 1.0
+	blood.direction = Vector2(0.0, -1.0)
+	blood.spread = 180.0
+	blood.initial_velocity_min = 140.0
+	blood.initial_velocity_max = 420.0
+	blood.gravity = Vector2(0.0, 900.0)
+	blood.scale_amount_min = 3.0
+	blood.scale_amount_max = 8.0
+	blood.color = Color(0.62, 0.06, 0.08, 1.0)
+	blood.global_position = global_position + Vector2(0.0, -40.0)
+	world.add_child(blood)
+	blood.emitting = true
+	blood.finished.connect(blood.queue_free)
+
+
+## Смещение гнезда предмета, когда он в руках, в МИРОВЫХ пикселях: x — вперёд по взгляду.
 
 
 # ============================================================================
@@ -236,6 +326,25 @@ func launch(dir: Vector2, speed: float) -> void:
 const DEFAULT_THROW_SPEED_MIN := 450.0
 const DEFAULT_THROW_SPEED_MAX := 1200.0
 const DEFAULT_THROW_FULL_DISTANCE := 500.0
+
+## БРОСОК КАК ОРУЖИЕ. Брошенный труп летит, валит первого моба на пути и сам разлетается
+## на части при ударе. Ниже — числа этого поведения.
+const MobDeathBurstScript := preload("res://MobDeathBurst.gd")
+## Минимальная скорость, при которой удар считается смертельным (иначе труп просто упал).
+const THROWN_MIN_IMPACT_SPEED := 240.0
+## Радиус, в котором летящий труп «задевает» моба, мировые пиксели.
+const THROWN_HIT_RADIUS := 78.0
+## Линия земли: ниже неё бросок уже не полёт.
+const GROUND_Y := -4.0
+## Страховка: дольше этого труп не считается летящим.
+const THROWN_TIMEOUT := 1.8
+
+## Труп сейчас брошен и смертоносен.
+var _thrown: bool = false
+## Уже разлетелся на части (защита от двойного срабатывания).
+var _burst_done: bool = false
+## Сколько секунд труп в полёте.
+var _thrown_timer: float = 0.0
 
 ## Смещение гнезда предмета, когда он в руках, в МИРОВЫХ пикселях: x — вперёд по взгляду.
 ## У трупа своих чисел нет: сдвиг живёт в инспекторе ГЕРОЯ (Player.carry_offset_x/y, пиксели

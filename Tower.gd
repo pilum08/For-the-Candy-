@@ -244,7 +244,7 @@ func _apply_balance() -> void:
 ## исчезает, см. Projectile._on_body_entered). Сигнатура как у Enemy.take_hit: снаряд
 ## зовёт take_hit(damage, direction) — damage здесь не используется, direction задаёт
 ## сторону рывка.
-func take_hit(_damage: float, direction: Vector2) -> void:
+func take_hit(_damage: float, direction: Vector2, _force_burst: bool = false) -> void:
 	if _destroyed:
 		return
 	_twitch(direction)
